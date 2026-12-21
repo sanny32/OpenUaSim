@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenUaSim — Open source OPC UA simulation server</title>
+  <meta name="description" content="OpenUaSim is an open source OPC UA simulation server with a desktop UI for building address spaces, simulating signals, methods, alarms and history. Available for Windows, Linux and macOS.">
+  <meta name="keywords" content="OPC UA, OPC UA server, OPC UA simulator, OPC UA simulation server, NodeSet2, industrial automation, OpenUaSim">
+  <meta name="author" content="Alexandr Ananev">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc">
+  <link rel="canonical" href="https://sanny32.github.io/OpenUaSim/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sanny32.github.io/OpenUaSim/">
+  <meta property="og:title" content="OpenUaSim — Open source OPC UA simulation server">
+  <meta property="og:description" content="Build custom address spaces, simulate signals, configure methods, alarms and history — all in a modern cross-platform desktop UI.">
+  <meta property="og:image" content="https://sanny32.github.io/OpenUaSim/assets/app-dark.png">
+  <link rel="icon" type="image/svg+xml" href="icons/logo_app.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #090d16;
+      --bg-footer: #060911;
+      --header-bg: rgba(9, 13, 22, 0.78);
+      --body-glow-1: rgba(37, 99, 235, 0.18);
+      --body-glow-2: rgba(6, 182, 212, 0.10);
+      --surface: rgba(17, 24, 39, 0.72);
+      --surface-hover: rgba(24, 34, 54, 0.88);
+      --card-hover-bg: rgba(255, 255, 255, 0.025);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-hover: rgba(56, 189, 248, 0.42);
+      --heading: #ffffff;
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --link: #60a5fa;
+      --title-grad: linear-gradient(95deg, #60a5fa 0%, #22d3ee 100%);
+      --btn-ghost-bg: rgba(255, 255, 255, 0.04);
+      --btn-ghost-hover-bg: rgba(255, 255, 255, 0.09);
+      --btn-ghost-hover-border: rgba(148, 163, 184, 0.36);
+      --toggle-bg: rgba(15, 23, 42, 0.85);
+      --toggle-active-bg: rgba(59, 130, 246, 0.22);
+      --toggle-active-color: #93c5fd;
+      --toggle-active-shadow: none;
+      --shot-bg: #0f172a;
+      --shot-border: rgba(148, 163, 184, 0.22);
+      --shot-shadow: 0 30px 80px -15px rgba(0, 0, 0, 0.75), 0 0 60px -20px rgba(37, 99, 235, 0.35);
+      --icon-bg: linear-gradient(135deg, rgba(59, 130, 246, 0.18) 0%, rgba(6, 182, 212, 0.16) 100%);
+      --icon-border: rgba(56, 189, 248, 0.25);
+      --icon-color: #38bdf8;
+      --release-bg: rgba(59, 130, 246, 0.12);
+      --release-border: rgba(59, 130, 246, 0.28);
+      --logo-box-bg: rgba(255, 255, 255, 0.05);
+      --menu-bg: #111827;
+      --menu-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+      --apple-filter: brightness(0) invert(0.92);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --bg-footer: #f1f5f9;
+        --header-bg: rgba(248, 250, 252, 0.84);
+        --body-glow-1: rgba(37, 99, 235, 0.10);
+        --body-glow-2: rgba(6, 182, 212, 0.07);
+        --surface: rgba(255, 255, 255, 0.90);
+        --surface-hover: #ffffff;
+        --card-hover-bg: rgba(15, 23, 42, 0.02);
+        --border: rgba(15, 23, 42, 0.10);
+        --border-hover: rgba(37, 99, 235, 0.38);
+        --heading: #0f172a;
+        --text: #0f172a;
+        --text-secondary: #475569;
+        --text-muted: #64748b;
+        --link: #2563eb;
+        --title-grad: linear-gradient(95deg, #2563eb 0%, #0891b2 100%);
+        --btn-ghost-bg: #ffffff;
+        --btn-ghost-hover-bg: #f1f5f9;
+        --btn-ghost-hover-border: rgba(15, 23, 42, 0.24);
+        --toggle-bg: rgba(226, 232, 240, 0.72);
+        --toggle-active-bg: #ffffff;
+        --toggle-active-color: #0f172a;
+        --toggle-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        --shot-bg: #ffffff;
+        --shot-border: rgba(15, 23, 42, 0.12);
+        --shot-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+        --icon-bg: linear-gradient(135deg, rgba(37, 99, 235, 0.10) 0%, rgba(6, 182, 212, 0.10) 100%);
+        --icon-border: rgba(37, 99, 235, 0.20);
+        --icon-color: #2563eb;
+        --release-bg: rgba(37, 99, 235, 0.08);
+        --release-border: rgba(37, 99, 235, 0.22);
+        --logo-box-bg: #f1f5f9;
+        --menu-bg: #ffffff;
+        --menu-shadow: 0 10px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+        --apple-filter: none;
+      }
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 65% 40% at 72% 8%, var(--body-glow-1) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 35% at 15% 18%, var(--body-glow-2) 0%, transparent 70%),
+        var(--bg);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ---------- Header ---------- */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--header-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--heading);
+      letter-spacing: -0.015em;
+    }
+    .brand img { width: 32px; height: 32px; }
+    .brand:hover { text-decoration: none; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .header-nav a {
+      color: var(--text-secondary);
+      font-size: 0.93rem;
+      font-weight: 500;
+      transition: color 0.15s;
+    }
+    .header-nav a:hover {
+      color: var(--heading);
+      text-decoration: none;
+    }
+
+    .lang-dropdown {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .lang-dropdown-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--btn-ghost-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .lang-dropdown-btn:hover,
+    .lang-dropdown.open .lang-dropdown-btn {
+      background: var(--btn-ghost-hover-bg);
+      border-color: var(--btn-ghost-hover-border);
+      color: var(--heading);
+    }
+    .lang-chevron {
+      transition: transform 0.2s;
+      opacity: 0.7;
+      flex-shrink: 0;
+    }
+    .lang-dropdown.open .lang-chevron {
+      transform: rotate(180deg);
+    }
+    .lang-dropdown-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      background: var(--menu-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--menu-shadow);
+      list-style: none;
+      padding: 4px;
+      min-width: 148px;
+      z-index: 200;
+    }
+    .lang-dropdown.open .lang-dropdown-menu {
+      display: block;
+    }
+    .lang-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--text);
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .lang-option:hover {
+      background: var(--card-hover-bg);
+    }
+    .lang-option.active {
+      color: var(--link);
+      font-weight: 600;
+      background: var(--release-bg);
+    }
+    .lang-flag {
+      width: 20px;
+      height: 15px;
+      flex-shrink: 0;
+      vertical-align: middle;
+      display: inline-block;
+      border-radius: 2px;
+      object-fit: cover;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      padding: 64px 0 88px;
+    }
+    .hero-inner {
+      display: grid;
+      grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
+      gap: 52px;
+      align-items: center;
+    }
+    .hero h1 {
+      font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: var(--heading);
+    }
+    .hero h1 .grad {
+      background: var(--title-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p.lead {
+      margin-top: 22px;
+      font-size: 1.07rem;
+      color: var(--text-secondary);
+      max-width: 30rem;
+      line-height: 1.65;
+    }
+    .hero-actions {
+      margin-top: 32px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 13px 22px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, background 0.15s, border-color 0.15s;
+    }
+    .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 26px -4px rgba(37, 99, 235, 0.42);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 30px -4px rgba(6, 182, 212, 0.42);
+      text-decoration: none;
+    }
+    .btn-ghost {
+      background: var(--btn-ghost-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover {
+      background: var(--btn-ghost-hover-bg);
+      border-color: var(--btn-ghost-hover-border);
+      text-decoration: none;
+    }
+
+    .hero-preview-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 12px;
+    }
+    .theme-toggle {
+      display: inline-flex;
+      background: var(--toggle-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .theme-toggle button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+    .theme-toggle button:hover { color: var(--heading); }
+    .theme-toggle button.active {
+      background: var(--toggle-active-bg);
+      color: var(--toggle-active-color);
+      box-shadow: var(--toggle-active-shadow);
+    }
+    .theme-toggle button svg { width: 14px; height: 14px; }
+
+    .hero-shot {
+      position: relative;
+      border-radius: 14px;
+      border: 1px solid var(--shot-border);
+      box-shadow: var(--shot-shadow);
+      overflow: hidden;
+      line-height: 0;
+      background: var(--shot-bg);
+    }
+    .hero-shot img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ---------- Section Headings ---------- */
+    .section-head.centered {
+      max-width: 680px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .section-head h2 {
+      font-size: clamp(1.75rem, 3vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--heading);
+    }
+    .section-head p {
+      margin-top: 12px;
+      color: var(--text-secondary);
+      font-size: 1.02rem;
+    }
+
+    /* ---------- Features ---------- */
+    .features {
+      padding: 72px 0 88px;
+      border-top: 1px solid var(--border);
+    }
+    .features-grid {
+      margin-top: 42px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 26px;
+      transition: background 0.18s, border-color 0.18s, transform 0.18s;
+    }
+    .feature-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+    .feature-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--icon-bg);
+      border: 1px solid var(--icon-border);
+      color: var(--icon-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .feature-icon svg { width: 20px; height: 20px; }
+    .feature-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--heading);
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* ---------- Download ---------- */
+    .download {
+      padding: 72px 0 96px;
+      border-top: 1px solid var(--border);
+    }
+    .release-info {
+      text-align: center;
+      margin-top: 16px;
+    }
+    .release-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--release-bg);
+      border: 1px solid var(--release-border);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+    .release-badge a {
+      font-weight: 700;
+      color: var(--link);
+    }
+
+    .download-panel {
+      margin-top: 44px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      overflow: hidden;
+    }
+    .download-card {
+      padding: 36px 30px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: background 0.18s;
+    }
+    .download-card + .download-card {
+      border-left: 1px solid var(--border);
+    }
+    .download-card:hover {
+      background: var(--card-hover-bg);
+    }
+    .download-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: var(--logo-box-bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .download-logo img { width: 34px; height: 34px; }
+    .download-logo img.logo-apple { filter: var(--apple-filter); }
+    .download-card h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--heading);
+    }
+    .download-card .platform-note {
+      color: var(--text-secondary);
+      font-size: 0.91rem;
+      margin-top: 6px;
+      min-height: 2.8em;
+    }
+    .download-card .btn {
+      margin-top: 20px;
+      width: 100%;
+      justify-content: center;
+    }
+    .download-card .package-note {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    .download-card .package-note a {
+      color: var(--link);
+      font-weight: 600;
+    }
+
+    /* ---------- Footer ---------- */
+    footer {
+      background: var(--bg-footer);
+      border-top: 1px solid var(--border);
+      padding: 56px 0 48px;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr 1fr;
+      gap: 40px;
+    }
+    footer h4 {
+      color: var(--heading);
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    footer p, footer li {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 9px;
+    }
+    footer ul { list-style: none; }
+    footer a { color: var(--text-secondary); }
+    footer a:hover { color: var(--heading); }
+    .footer-copyright {
+      margin-top: 22px;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1024px) {
+      .hero { padding: 44px 0 68px; }
+      .hero-inner { grid-template-columns: 1fr; gap: 36px; }
+      .hero-preview { max-width: 780px; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .download-panel { grid-template-columns: 1fr; }
+      .download-card + .download-card { border-left: none; border-top: 1px solid var(--border); }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 640px) {
+      .header-nav { display: none; }
+      .features-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="#">
+        <img src="icons/logo_app.svg" alt="OpenUaSim logo">
+        <span>OpenUaSim</span>
+      </a>
+      <div class="header-right">
+        <nav class="header-nav" aria-label="Primary navigation">
+          <a href="#features" data-i18n="nav.features">Features</a>
+          <a href="#download" data-i18n="nav.download">Download</a>
+          <a href="https://github.com/sanny32/OpenUaSim#readme" data-i18n="nav.docs">Documentation</a>
+        </nav>
+        <div class="lang-dropdown" id="langDropdown">
+          <button type="button" class="lang-dropdown-btn" id="langDropdownBtn" aria-haspopup="listbox" aria-expanded="false">
+            <img class="lang-flag lang-current-flag" id="langCurrentFlag" src="https://flagcdn.com/w20/us.png" width="20" height="15" alt="EN">
+            <span class="lang-current-name" id="langCurrentName">English</span>
+            <svg class="lang-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9l6 6 6-6"/>
+            </svg>
+          </button>
+          <ul class="lang-dropdown-menu" id="langDropdownMenu" role="listbox">
+            <li class="lang-option active" data-lang="en" role="option" aria-selected="true">
+              <img class="lang-flag" src="https://flagcdn.com/w20/us.png" width="20" height="15" alt="EN">
+              <span>English</span>
+            </li>
+            <li class="lang-option" data-lang="ru" role="option" aria-selected="false">
+              <img class="lang-flag" src="https://flagcdn.com/w20/ru.png" width="20" height="15" alt="RU">
+              <span>Русский</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container hero-inner">
+      <div>
+        <h1 data-i18n-html="hero.title">Open source OPC&nbsp;UA <span class="grad">simulation&nbsp;server</span></h1>
+        <p class="lead" data-i18n="hero.lead">
+          Build custom address spaces, simulate signals, configure callable methods,
+          alarms and history — all in a fast desktop UI.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="hero.download">Download</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/sanny32/OpenUaSim">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span data-i18n="hero.github">GitHub Repository</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="hero-preview-bar">
+          <div class="theme-toggle" role="group" aria-label="Application preview theme">
+            <button type="button" class="btn-theme-dark active" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              <span data-i18n="theme.dark">Dark</span>
+            </button>
+            <button type="button" class="btn-theme-light" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              <span data-i18n="theme.light">Light</span>
+            </button>
+          </div>
+        </div>
+        <div class="hero-shot">
+          <img id="app-screenshot" src="assets/app-dark.png"
+               alt="OpenUaSim main window with the address space tree, variable list, simulation properties and event log"
+               width="1426" height="964">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="container">
+      <div class="section-head">
+        <h2 data-i18n="features.title">Built for OPC&nbsp;UA simulation</h2>
+        <p data-i18n="features.subtitle">Design realistic industrial address spaces and test client behavior without physical PLC hardware.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h6"/><path d="M12 6v12h3"/></svg>
+          </div>
+          <h3 data-i18n="f1.title">Address Space &amp; NodeSet2</h3>
+          <p data-i18n="f1.desc">Create folders, objects and scalar or array variables with configurable quality, or import NodeSet2 companion models.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+          </div>
+          <h3 data-i18n="f2.title">Signal Simulation</h3>
+          <p data-i18n="f2.desc">Simulate sine, square, triangle, ramp, random and step waveforms, Boolean toggles, counters and value lists.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          </div>
+          <h3 data-i18n="f3.title">Method Scenarios</h3>
+          <p data-i18n="f3.desc">Define callable OPC&nbsp;UA methods with typed arguments, output sources and ordered variable assignments.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </div>
+          <h3 data-i18n="f4.title">Alarms &amp; History</h3>
+          <p data-i18n="f4.desc">Trigger numeric limit and Boolean off-normal alarms with acknowledgement, plus in-memory HistoryRead support.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <h3 data-i18n="f5.title">Secure Endpoints &amp; LDS</h3>
+          <p data-i18n="f5.desc">Configure security policies, encryption, user credentials, X.509 certificates and Local Discovery Server registration.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+          </div>
+          <h3 data-i18n="f6.title">Cross-Platform</h3>
+          <p data-i18n="f6.desc">Native desktop experience with light and dark themes, packaged for Windows, Linux and macOS.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="download" id="download">
+    <div class="container">
+      <div class="section-head centered">
+        <h2 data-i18n="download.title">Get OpenUaSim</h2>
+        <p data-i18n="download.subtitle">Choose your platform and start simulating OPC&nbsp;UA servers today.</p>
+      </div>
+      <div class="release-info" id="release-info" hidden>
+        <span class="release-badge">
+          <span data-i18n="download.latest">Latest release:</span>
+          <a id="release-link" href="https://github.com/sanny32/OpenUaSim/releases/latest"><span id="release-version"></span></a><span id="release-prerelease" hidden data-i18n="download.prerelease"> (pre-release)</span>
+        </span>
+      </div>
+      <div class="download-panel">
+        <div class="download-card">
+          <div class="download-logo"><img src="icons/logo_windows.svg" alt="Windows"></div>
+          <h3>Windows</h3>
+          <p class="platform-note" data-i18n="download.winNote">For Windows 10 and 11 (64-bit)</p>
+          <a class="btn btn-ghost" id="dl-windows" href="https://github.com/sanny32/OpenUaSim/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="download.winBtn">Download for Windows</span>
+          </a>
+          <p class="package-note" data-i18n="download.winPkg">x64 installer</p>
+        </div>
+        <div class="download-card">
+          <div class="download-logo"><img src="icons/logo_linux.svg" alt="Linux"></div>
+          <h3>Linux</h3>
+          <p class="platform-note" data-i18n="download.linuxNote">For modern Linux distributions (64-bit)</p>
+          <a class="btn btn-ghost" id="dl-linux" href="https://github.com/sanny32/OpenUaSim/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="download.linuxBtn">Download for Linux</span>
+          </a>
+          <p class="package-note">
+            <a id="dl-deb" href="https://github.com/sanny32/OpenUaSim/releases/latest">deb</a> /
+            <a id="dl-rpm" href="https://github.com/sanny32/OpenUaSim/releases/latest">rpm</a> /
+            <a id="dl-appimage" href="https://github.com/sanny32/OpenUaSim/releases/latest">AppImage</a>
+          </p>
+        </div>
+        <div class="download-card">
+          <div class="download-logo"><img class="logo-apple" src="icons/logo_apple.svg" alt="macOS"></div>
+          <h3>macOS</h3>
+          <p class="platform-note" data-i18n="download.macNote">For macOS 15+ (Apple silicon)</p>
+          <a class="btn btn-ghost" id="dl-macos" href="https://github.com/sanny32/OpenUaSim/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="download.macBtn">Download for macOS</span>
+          </a>
+          <p class="package-note" data-i18n="download.macPkg">Disk image (.dmg)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>OpenUaSim</h4>
+          <p data-i18n="footer.desc1">Open source OPC UA simulation server.</p>
+          <p data-i18n="footer.desc2">Build, simulate and test OPC UA address spaces.</p>
+          <p class="footer-copyright" data-i18n="footer.copyright">© 2026 Alexandr Ananev. All rights reserved.</p>
+        </div>
+        <div>
+          <h4 data-i18n="footer.links">Links</h4>
+          <ul>
+            <li><a href="https://github.com/sanny32/OpenUaSim" data-i18n="footer.github">GitHub Repository</a></li>
+            <li><a href="https://github.com/sanny32/OpenUaSim/releases" data-i18n="footer.releases">Releases</a></li>
+            <li><a href="https://github.com/sanny32/OpenUaSim#readme" data-i18n="footer.docs">Documentation</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 data-i18n="footer.license">License</h4>
+          <p data-i18n-html="footer.licenseText">Licensed under the <a href="https://github.com/sanny32/OpenUaSim/blob/main/LICENSE">MIT License</a>.</p>
+          <p data-i18n="footer.licenseFree">Free to use, modify and distribute.</p>
+        </div>
+        <div>
+          <h4 data-i18n="footer.community">Community</h4>
+          <ul>
+            <li><a href="https://github.com/sanny32/OpenUaSim/discussions" data-i18n="footer.discussions">Discussions</a></li>
+            <li><a href="https://github.com/sanny32/OpenUaSim/blob/main/BUILDING.md" data-i18n="footer.building">Building from source</a></li>
+            <li><a href="https://github.com/sanny32/OpenUaSim/issues" data-i18n="footer.issues">Report an Issue</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+
+</body>
+</html>

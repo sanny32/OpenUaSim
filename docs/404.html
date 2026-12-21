@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>404 - Page Not Found | OpenUaSim</title>
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" type="image/svg+xml" href="icons/logo_app.svg">
+    <style>
+        :root {
+            color-scheme: dark light;
+            --bg: #090d16;
+            --glow-1: rgba(37, 99, 235, 0.18);
+            --glow-2: rgba(6, 182, 212, 0.10);
+            --heading: #ffffff;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --title-grad: linear-gradient(95deg, #60a5fa 0%, #22d3ee 100%);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg: #f8fafc;
+                --glow-1: rgba(37, 99, 235, 0.10);
+                --glow-2: rgba(6, 182, 212, 0.07);
+                --heading: #0f172a;
+                --text: #0f172a;
+                --muted: #475569;
+                --title-grad: linear-gradient(95deg, #2563eb 0%, #0891b2 100%);
+            }
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background:
+                radial-gradient(ellipse 60% 45% at 50% 25%, var(--glow-1) 0%, transparent 70%),
+                radial-gradient(ellipse 45% 35% at 70% 70%, var(--glow-2) 0%, transparent 70%),
+                var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            text-align: center;
+            padding: 2rem;
+            max-width: 480px;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 2.25rem;
+        }
+
+        .logo {
+            width: 44px;
+            height: 44px;
+        }
+
+        .brand-name {
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--heading);
+        }
+
+        h1 {
+            font-size: 6.5rem;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            margin-bottom: 1rem;
+            background: var(--title-grad);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            color: var(--heading);
+        }
+
+        p {
+            font-size: 1rem;
+            color: var(--muted);
+            margin-bottom: 2.25rem;
+            line-height: 1.6;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 0.85rem 2rem;
+            background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 11px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 26px -4px rgba(37, 99, 235, 0.42);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 30px -4px rgba(6, 182, 212, 0.42);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="brand">
+            <img src="icons/logo_app.svg" alt="OpenUaSim Logo" class="logo">
+            <span class="brand-name">OpenUaSim</span>
+        </div>
+        <h1>404</h1>
+        <h2 id="nf-heading">Page Not Found</h2>
+        <p id="nf-text">The page you're looking for doesn't exist or may have been moved.</p>
+        <a href="./" class="btn" id="nf-btn">Go to Homepage</a>
+    </div>
+    <script>
+        (function () {
+            var lang = "en";
+            try { lang = window.localStorage.getItem("openuasim-lang") || ""; } catch (e) {}
+            if (!lang) {
+                lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase().slice(0, 2);
+            }
+            if (lang === "ru") {
+                document.documentElement.lang = "ru";
+                document.title = "404 — Страница не найдена | OpenUaSim";
+                document.getElementById("nf-heading").textContent = "Страница не найдена";
+                document.getElementById("nf-text").textContent = "Запрошенная страница не существует или была перемещена.";
+                document.getElementById("nf-btn").textContent = "На главную";
+            }
+        })();
+    </script>
+</body>
+</html>
