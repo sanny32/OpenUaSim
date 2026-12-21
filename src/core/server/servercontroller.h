@@ -12,6 +12,7 @@
 #include <QList>
 #include <QObject>
 #include <QVariant>
+#include <optional>
 
 #include "addressspace.h"
 #include "data/methodinfo.h"
@@ -146,6 +147,17 @@ public:
     /// \return False when the file cannot be loaded or was already imported; warnings go to the log.
     ///
     bool importNodeSet(const QString &fileName, QString *error = nullptr);
+
+    ///
+    /// \brief Starts an exclusive import. Only status queries are supported until importFinished.
+    /// \param fileName NodeSet2 file.
+    ///
+    void importNodeSetAsync(const QString &fileName);
+
+    ///
+    /// \brief Discards the pending import, rebuilding the server if nodes were already created.
+    ///
+    void cancelImport();
 
     ///
     /// \brief Unloads an imported NodeSet2 model and drops it from the project.
@@ -287,6 +299,11 @@ public slots:
 
 signals:
     ///
+    /// \brief Reports the import error, or an empty string on success.
+    ///
+    void importFinished(const QString &error);
+
+    ///
     /// \brief Announces that the server started or stopped.
     /// \param running New state.
     ///
@@ -367,6 +384,18 @@ signals:
     void startWarning(const QString &reason);
 
 private:
+    void finishImport();
+    void runImport(const QString &path);
+    void moveRuntimeTo(QThread *target);
+    QList<LogEntry> prepareNodes();
+    void announceNodes(const QList<LogEntry> &warnings);
+    void publishModel(const QString &path);
+    QThread *_importThread = nullptr;
+    bool _cancelImport = false;
+    NodeSetLoader::Import _import;
+    ServerStatus _importStatus;
+    std::optional<ServerSnapshot> _importSnapshot;
+    QList<LogEntry> _importWarnings;
     bool updateModelVariable(const VariableInfo &variable, QString *error);
     bool updateDeclaredVariable(const VariableInfo &variable, QString *error);
     bool updateProperty(const VariableInfo &property, QString *error);

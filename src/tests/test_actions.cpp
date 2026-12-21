@@ -4,6 +4,8 @@
 #include <memory>
 
 #include <QLabel>
+#include <QProgressDialog>
+#include <QSignalSpy>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
@@ -57,6 +59,7 @@ private slots:
     void generateAsksBeforeReplacing();
 
     void modelImportFailureShowsWarning();
+    void cancelModelImport();
     void standardNamespaceExportShowsWarning();
     void removesModelOnlyAfterConfirmation();
     void unknownModelRemovalShowsWarning();
@@ -210,12 +213,41 @@ void TestActions::generateAsksBeforeReplacing()
     QVERIFY(_controller->pki().store().material().certificate != generated);
 }
 
+void TestActions::cancelModelImport()
+{
+    NamespacesPage page;
+    ModelActions actions(*_controller, &page, _window.get());
+    QSignalSpy finished(_controller.get(), &ServerController::importFinished);
+    QSignalSpy edited(_controller.get(), &ServerController::projectEdited);
+    const int initial = _controller->status().totalNodes;
+    const QString path = testData(QStringLiteral("mixer.NodeSet2.xml"));
+    actions.importModelFrom(qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET", path));
+    if (qEnvironmentVariableIsSet("OUASIM_TEST_LARGE_NODESET"))
+        QTest::qWait(200);
+    auto *progress = _window->findChild<QProgressDialog *>();
+    QVERIFY(progress);
+    auto *cancel = progress->findChild<QPushButton *>();
+    QVERIFY(cancel);
+    cancel->click();
+    QVERIFY(progress->isVisible());
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(edited.isEmpty());
+    QVERIFY(_controller->project().nodeSetFiles.isEmpty());
+    QCOMPARE(_controller->status().totalNodes, initial);
+    QVERIFY(!openDialog(*_window));
+    actions.importModelFrom(path);
+    QTRY_COMPARE(finished.size(), 2);
+    QCOMPARE(edited.size(), 1);
+    QCOMPARE(_controller->status().totalNodes, initial + 2);
+}
+
 void TestActions::modelImportFailureShowsWarning()
 {
     NamespacesPage page;
     ModelActions actions(*_controller, &page, _window.get());
 
-    QVERIFY(!actions.importModelFrom(testData(QStringLiteral("missing.NodeSet2.xml"))));
+    actions.importModelFrom(testData(QStringLiteral("missing.NodeSet2.xml")));
+    QTRY_VERIFY(openDialog(*_window));
     MessageDialog *dialog = openDialog(*_window);
     QVERIFY(dialog);
     QCOMPARE(dialog->windowTitle(), QStringLiteral("Model not imported"));
@@ -239,7 +271,9 @@ void TestActions::removesModelOnlyAfterConfirmation()
     NamespacesPage page;
     ModelActions actions(*_controller, &page, _window.get());
     const QString mixer = testData(QStringLiteral("mixer.NodeSet2.xml"));
-    QVERIFY(actions.importModelFrom(mixer));
+    actions.importModelFrom(mixer);
+    QVERIFY(_controller->project().nodeSetFiles.isEmpty());
+    QTRY_COMPARE(_controller->project().nodeSetFiles.size(), 1);
     QVERIFY(!openDialog(*_window));
 
     emit page.modelRemovalRequested(mixer);

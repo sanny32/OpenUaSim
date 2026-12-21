@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalSpy>
+#include <QProgressDialog>
 #include <QHeaderView>
 #include <QSpinBox>
 #include <QSplitter>
@@ -90,6 +91,7 @@ class TestMainWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void importWhileRunning();
     void init();
     void hasAllPages();
     void opensAboutDialog();
@@ -1051,7 +1053,8 @@ void TestMainWindow::importsAndExportsModels()
     QVERIFY(window.modelActions()->exportModelTo(exported));
     QVERIFY(QFile::exists(exported));
 
-    QVERIFY(!window.modelActions()->importModelFrom(directory.filePath(QStringLiteral("missing.xml"))));
+    window.modelActions()->importModelFrom(directory.filePath(QStringLiteral("missing.xml")));
+    QTRY_VERIFY(window.findChild<MessageDialog *>());
     auto *box = window.findChild<MessageDialog *>();
     QVERIFY(box);
     QVERIFY(!messageText(box).isEmpty());
@@ -1256,6 +1259,39 @@ void TestMainWindow::pagesKeepSidePaneWidths()
 
     window.resize(1333, 842);
     QTRY_COMPARE(splitter->sizes(), initial);
+}
+
+void TestMainWindow::importWhileRunning()
+{
+    ProjectConfig project = TestProject::create();
+    project.endpoints.first().port = TestPort::freePort();
+    ServerController controller;
+    controller.setProject(project);
+    QVERIFY(controller.start());
+    MainWindow window;
+    window.setController(&controller);
+    QSignalSpy finished(&controller, &ServerController::importFinished);
+    const QString path = qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET",
+                                              QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml"));
+    QElapsedTimer clock;
+    clock.start();
+    qint64 longestPause = 0;
+    QTimer heartbeat;
+    connect(&heartbeat, &QTimer::timeout, &window, [&] { longestPause = qMax(longestPause, clock.restart()); });
+    heartbeat.start(50);
+    window.modelActions()->importModelFrom(path);
+    auto *progress = window.findChild<QProgressDialog *>();
+    QVERIFY(progress && progress->isVisible());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 180000);
+    longestPause = qMax(longestPause, clock.elapsed());
+    if (qEnvironmentVariableIsSet("OUASIM_TEST_LARGE_NODESET"))
+        qInfo() << "Longest GUI pause (ms)" << longestPause;
+    QVERIFY(longestPause < 3000);
+    QCOMPARE(finished.first().first().toString(), QString());
+    QVERIFY(controller.isRunning());
+    QCOMPARE(controller.project().nodeSetFiles.size(), 1);
+    QTRY_VERIFY(!window.findChild<QProgressDialog *>());
+    controller.stop();
 }
 
 QTEST_MAIN(TestMainWindow)

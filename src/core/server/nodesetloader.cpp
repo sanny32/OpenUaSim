@@ -7,6 +7,7 @@
 ///
 
 #include <QFile>
+#include <QThread>
 #include <QUaServer>
 #include <QXmlStreamReader>
 
@@ -15,6 +16,31 @@
 #include "simserver.h"
 
 namespace {
+
+class ModelFile final : public QFile
+{
+public:
+    using QFile::QFile;
+
+    ///
+    /// \brief A short read alone makes QXmlStreamReader retry while the file still has data.
+    ///
+    bool atEnd() const override
+    {
+        return QThread::currentThread()->isInterruptionRequested() || QFile::atEnd();
+    }
+
+protected:
+    ///
+    /// \brief Stop the XML reader before QUaServer starts applying a cancelled model.
+    ///
+    qint64 readData(char *data, qint64 size) override
+    {
+        if (QThread::currentThread()->isInterruptionRequested())
+            return 0;
+        return QFile::readData(data, size);
+    }
+};
 
 ///
 /// \brief Tells whether an element of a NodeSet2 file ends its header, i.e. the namespaces and models.
@@ -34,7 +60,7 @@ bool endsHeader(QStringView name)
 ///
 QStringList requiredNamespaces(const QString &fileName)
 {
-    QFile file(fileName);
+    ModelFile file(fileName);
     if (!file.open(QIODevice::ReadOnly))
         return {};
     QXmlStreamReader xml(&file);
@@ -91,21 +117,50 @@ bool NodeSetLoader::load(const QString &fileName, QString *error)
 {
     if (_loaded.contains(fileName))
         return true;
+    return finishModel(readModel(fileName), error);
+}
+
+///
+/// \brief Reads a model with exclusive access to the server, leaving notifications to the owner thread.
+///
+NodeSetLoader::Import NodeSetLoader::readModel(const QString &fileName) const
+{
     QUaServer *server = _server.uaServer();
-    const QStringList namespacesBefore = server->namespaces();
+    Import model{fileName, server->namespaces(), {}};
+    if (QThread::currentThread()->isInterruptionRequested())
+        return model;
+    const auto &namespacesBefore = model.namespacesBefore;
     QStringList missing;
     for (const QString &uri : requiredNamespaces(fileName)) {
         if (!namespacesBefore.contains(uri) || _unclaimedNamespaces.contains(uri))
             missing.append(uri);
     }
     if (!missing.isEmpty())
-        return fail(fileName, tr("Required models are not loaded: %1").arg(missing.join(QStringLiteral(", "))), error);
+        model.result.errorString = tr("Required models are not loaded: %1").arg(missing.join(QStringLiteral(", ")));
+    else {
+        ModelFile file(fileName);
+        if (file.open(QIODevice::ReadOnly))
+            model.result = server->loadNodeSet(&file);
+        else
+            model.result.errorString = tr("Cannot open %1: %2").arg(fileName, file.errorString());
+    }
+    return model;
+}
 
-    const QUaNodeSetResult result = server->loadNodeSet(fileName);
+///
+/// \brief Publishes the completed import and updates namespace ownership.
+///
+bool NodeSetLoader::finishModel(const Import &model, QString *error)
+{
+    const auto &[fileName, namespacesBefore, result] = model;
     if (!result.isOk())
         return fail(fileName, result.errorString, error);
-    for (const QString &warning : result.warnings)
-        log(LogEntry::Level::Warning, tr("Model '%1': %2").arg(fileName, warning));
+    constexpr int warningLimit = 10;
+    for (int i = 0; i < qMin<qsizetype>(warningLimit, result.warnings.size()); ++i)
+        log(LogEntry::Level::Warning, tr("Model '%1': %2").arg(fileName, result.warnings.at(i)));
+    if (result.warnings.size() > warningLimit)
+        log(LogEntry::Level::Warning,
+            tr("Model '%1': %2 more warnings").arg(fileName).arg(result.warnings.size() - warningLimit));
     const QStringList newNamespaces = addedNamespaces(namespacesBefore);
     if (result.addedNodes.isEmpty() && !result.warnings.isEmpty()) {
         // open62541 cannot unregister a namespace, so it must not satisfy dependency checks until a model fills it.

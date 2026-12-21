@@ -8,6 +8,8 @@
 
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QCloseEvent>
+#include <QProgressDialog>
 
 #include "messagedialog.h"
 #include "modelactions.h"
@@ -16,6 +18,25 @@
 #include "server/servercontroller.h"
 
 namespace {
+
+class ImportProgress final : public QProgressDialog
+{
+public:
+    using QProgressDialog::QProgressDialog;
+
+    ///
+    /// \brief Escape requests cancellation without unlocking the project.
+    ///
+    void reject() override { emit canceled(); }
+    ///
+    /// \brief Keep the project locked until the worker returns the server.
+    ///
+    void closeEvent(QCloseEvent *event) override
+    {
+        event->ignore();
+        reject();
+    }
+};
 
 ///
 /// \brief Returns the file name filter of NodeSet2 files for file dialogs.
@@ -40,6 +61,7 @@ ModelActions::ModelActions(ServerController &controller, NamespacesPage *page, Q
     , _window(window)
 {
     connect(page, &NamespacesPage::importRequested, this, &ModelActions::importModel);
+    connect(&_controller, &ServerController::importFinished, this, &ModelActions::finishImport);
     connect(page, &NamespacesPage::exportRequested, this, &ModelActions::exportNamespace);
     connect(page, &NamespacesPage::modelRemovalRequested, this, &ModelActions::confirmRemoveModel);
 }
@@ -70,15 +92,42 @@ void ModelActions::exportModel()
 ///
 /// \brief Imports a NodeSet2 model, reporting a file that cannot be loaded.
 /// \param fileName NodeSet2 file.
-/// \return True when the model was imported.
 ///
-bool ModelActions::importModelFrom(const QString &fileName)
+void ModelActions::importModelFrom(const QString &fileName)
 {
-    QString error;
-    if (_controller.importNodeSet(fileName, &error))
-        return true;
-    MessageDialog::warning(tr("Model not imported"), error, _window);
-    return false;
+    if (_progress)
+        return;
+    _progress = new ImportProgress(QFileInfo(fileName).fileName(), tr("Cancel"), 0, 0, _window);
+    _progress->setWindowTitle(tr("Import Model"));
+    _progress->setWindowModality(Qt::ApplicationModal);
+    disconnect(_progress, &QProgressDialog::canceled, _progress, nullptr);
+    connect(_progress, &QProgressDialog::canceled, this, &ModelActions::cancelImport);
+    _progress->show();
+    _controller.importNodeSetAsync(fileName);
+}
+
+///
+/// \brief Keep the dialog visible until QUaServer has stopped changing the address space.
+///
+void ModelActions::cancelImport()
+{
+    _controller.cancelImport();
+    _progress->setLabelText(tr("Cancelling…"));
+    _progress->setCancelButton(nullptr);
+}
+
+///
+/// \brief Release the modal window before presenting any import error.
+///
+void ModelActions::finishImport(const QString &error)
+{
+    if (!_progress)
+        return;
+    _progress->hide();
+    _progress->deleteLater();
+    _progress = nullptr;
+    if (!error.isEmpty())
+        MessageDialog::warning(tr("Model not imported"), error, _window);
 }
 
 ///

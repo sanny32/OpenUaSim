@@ -13,7 +13,7 @@
 #include <QSet>
 #include <QStringList>
 
-#include <QUaCustomDataTypes>
+#include <QUaServer>
 
 #include "data/logentry.h"
 
@@ -42,6 +42,22 @@ public:
     /// \return True when the file is loaded, now or before.
     ///
     bool load(const QString &fileName, QString *error = nullptr);
+
+    struct Import {
+        QString path;
+        QStringList namespacesBefore;
+        QUaNodeSetResult result;
+    };
+
+    ///
+    /// \brief Reads a model with exclusive access to the server, leaving notifications to the owner thread.
+    ///
+    Import readModel(const QString &fileName) const;
+
+    ///
+    /// \brief Publishes the completed import and updates namespace ownership.
+    ///
+    bool finishModel(const Import &model, QString *error);
 
     ///
     /// \brief Loads the files that are not loaded yet; failures go to the log.

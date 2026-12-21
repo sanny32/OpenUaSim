@@ -44,9 +44,8 @@ public:
     ///
     /// \brief Imports a NodeSet2 model, reporting a file that cannot be loaded.
     /// \param fileName NodeSet2 file.
-    /// \return True when the model was imported.
     ///
-    bool importModelFrom(const QString &fileName);
+    void importModelFrom(const QString &fileName);
 
     ///
     /// \brief Exports the project nodes as NodeSet2, reporting a file that cannot be written.
@@ -64,6 +63,9 @@ public:
     bool exportNamespaceTo(const QString &fileName, const QString &namespaceUri);
 
 private:
+    void finishImport(const QString &error);
+    void cancelImport();
+    class QProgressDialog *_progress = nullptr;
     void exportNamespace(const QString &namespaceUri);
     void confirmRemoveModel(const QString &fileName);
     void removePendingModel();

@@ -129,6 +129,9 @@ private slots:
     void writesVariableAttributes();
     void exportLoadsIntoAnotherServer();
     void importAddsModelToProject();
+    void largeImportReturnsBeforePublishing();
+    void destroyDuringImport();
+    void cancelBeforePublication();
     void totalNodesTracksImportedModels();
     void importRejectsDuplicate();
     void importReportsBrokenFile();
@@ -256,6 +259,73 @@ void TestNodeSets::importAddsModelToProject()
     QVERIFY(controller.server().uaServer()->namespaces().contains(QStringLiteral("urn:openuasim:test:mixer")));
     QVERIFY(logContains(controller.log(), QStringLiteral("loaded with 2 nodes")));
     QCOMPARE(controller.snapshot().namespaces.size(), controller.server().uaServer()->namespaces().size());
+}
+
+void TestNodeSets::largeImportReturnsBeforePublishing()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QString path = qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET");
+    int expected = 0;
+    if (path.isEmpty()) {
+        path = directory.filePath(QStringLiteral("large.xml"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("<UANodeSet xmlns=\"http://opcfoundation.org/UA/2011/03/UANodeSet.xsd\">"
+                   "<NamespaceUris><Uri>urn:test:large</Uri></NamespaceUris>");
+        expected = 2000;
+        for (int i = 1; i <= expected; ++i) {
+            const QByteArray id = QByteArray::number(i);
+            file.write("<UAObject NodeId=\"ns=1;i=" + id + "\" BrowseName=\"1:N" + id
+                       + "\"><DisplayName>N" + id + "</DisplayName><References>"
+                         "<Reference ReferenceType=\"i=35\" IsForward=\"false\">i=85</Reference>"
+                         "<Reference ReferenceType=\"i=40\">i=61</Reference></References></UAObject>");
+        }
+        file.write("</UANodeSet>");
+    }
+
+    ServerController controller;
+    const int initial = controller.status().totalNodes;
+    QSignalSpy finished(&controller, &ServerController::importFinished);
+    controller.importNodeSetAsync(path);
+    controller.importNodeSetAsync(path);
+    QCOMPARE(controller.status().totalNodes, initial);
+    QVERIFY(finished.isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 180000);
+    QCOMPARE(finished.first().first().toString(), QString());
+    QCOMPARE(controller.server().uaServer()->thread(), controller.thread());
+    QCOMPARE(controller.project().nodeSetFiles.size(), 1);
+    const int added = controller.status().totalNodes - initial;
+    if (expected)
+        QCOMPARE(added, expected);
+    else
+        qInfo() << "Imported nodes" << added;
+    QVERIFY(added > 0);
+    controller.importNodeSetAsync(path);
+    QCOMPARE(finished.size(), 2);
+    QVERIFY(!finished.last().first().toString().isEmpty());
+}
+
+void TestNodeSets::destroyDuringImport()
+{
+    ServerController controller;
+    controller.importNodeSetAsync(testData(QStringLiteral("mixer.NodeSet2.xml")));
+}
+
+void TestNodeSets::cancelBeforePublication()
+{
+    ServerController controller;
+    const QString path = testData(QStringLiteral("mixer.NodeSet2.xml"));
+    const auto namespaces = controller.server().uaServer()->namespaces();
+    QSignalSpy finished(&controller, &ServerController::importFinished);
+    controller.importNodeSetAsync(path);
+    auto *worker = controller.findChild<QThread *>();
+    QVERIFY(worker && worker->wait(10000));
+    controller.cancelImport();
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(controller.project().nodeSetFiles.isEmpty());
+    QCOMPARE(controller.server().uaServer()->namespaces(), namespaces);
+    QVERIFY(controller.importNodeSet(path));
 }
 
 void TestNodeSets::importRejectsDuplicate()

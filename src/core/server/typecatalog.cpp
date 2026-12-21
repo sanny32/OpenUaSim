@@ -313,6 +313,9 @@ QString variableTypeIcon(const QUaServer &server, const QString &typeId)
 {
     static const QUaNodeId hasSubtype(0, quint32(UA_NS0ID_HASSUBTYPE));
     const QString start = typeId.isEmpty() ? kBaseDataVariableType : idText(QUaNodeId(typeId));
+    // Browsing BaseDataVariableType also returns an inverse reference for every instance.
+    if (start == kBaseDataVariableType)
+        return iconName({}, start) + QStringLiteral("-type");
     QHash<QString, TypeInfo> hierarchy;
     for (QString id = start; !id.isEmpty() && !hierarchy.contains(id);) {
         TypeInfo info;

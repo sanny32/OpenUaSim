@@ -6,7 +6,10 @@
 /// \brief Implements the facade that serves a project: server, address space and simulation.
 ///
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QFileInfo>
+#include <QThread>
 
 #include <QUaProperty>
 #include <QUaServer>
@@ -68,6 +71,8 @@ ServerController::ServerController(QObject *parent)
 ///
 ServerController::~ServerController()
 {
+    if (_importThread)
+        _importThread->wait();
     _engine.stop();
     _server.stop();
 }
@@ -171,10 +176,108 @@ bool ServerController::importNodeSet(const QString &fileName, QString *error)
     }
     if (!_nodeSets.load(path, error))
         return false;
+    publishModel(path);
+    return true;
+}
+
+///
+/// \brief Starts an exclusive import. Only status queries are supported until importFinished.
+/// \param fileName NodeSet2 file.
+///
+void ServerController::importNodeSetAsync(const QString &fileName)
+{
+    if (_importThread)
+        return;
+    const QString path = QFileInfo(fileName).absoluteFilePath();
+    if (_project.nodeSetFiles.contains(path)) {
+        emit importFinished(tr("'%1' is already imported").arg(path));
+        return;
+    }
+    _importStatus = status();
+    _cancelImport = false;
+    _importThread = QThread::create(&ServerController::runImport, this, path);
+    _importThread->setParent(this);
+    connect(_importThread, &QThread::finished, this, &ServerController::finishImport, Qt::QueuedConnection);
+    moveRuntimeTo(_importThread);
+    _importThread->start();
+}
+
+///
+/// \brief Keep server objects and simulation timers on the same thread throughout an import.
+///
+void ServerController::moveRuntimeTo(QThread *target)
+{
+    _engine.moveToThread(target);
+    _addressSpace.moveToThread(target);
+    _methods.moveToThread(target);
+    _server.moveToThread(target);
+}
+
+///
+/// \brief Prepare the address tree before returning the server to the UI thread.
+///
+void ServerController::runImport(const QString &path)
+{
+    _import = _nodeSets.readModel(path);
+    const auto &result = _import.result;
+    if (result.isOk() && (!result.addedNodes.isEmpty() || result.warnings.isEmpty())
+        && !QThread::currentThread()->isInterruptionRequested()) {
+        _importWarnings = prepareNodes();
+        _importSnapshot = SnapshotBuilder::build(_project, _server, _addressSpace, QDateTime::currentDateTime(),
+                                                 _nodeSets.nodeCount() + int(result.addedNodes.size()));
+    }
+    // QUaServer 2.0 queues one iteration per zero-timer tick, including during the node transfer.
+    const bool running = _server.isRunning();
+    if (running)
+        QCoreApplication::removePostedEvents(_server.uaServer(), QEvent::MetaCall);
+    moveRuntimeTo(thread());
+    if (running)
+        QCoreApplication::removePostedEvents(_server.uaServer(), QEvent::MetaCall);
+}
+
+///
+/// \brief Discards the pending import, rebuilding the server if nodes were already created.
+///
+void ServerController::cancelImport()
+{
+    if (_importThread) {
+        _cancelImport = true;
+        _importThread->requestInterruption();
+    }
+}
+
+///
+/// \brief Binds methods and refreshes the project after the server returns to its owner thread.
+///
+void ServerController::finishImport()
+{
+    _importThread->wait();
+    _importThread->deleteLater();
+    _importThread = nullptr;
+    QString error;
+    if (_cancelImport) {
+        _importSnapshot.reset();
+        if (!_import.result.addedNodes.isEmpty() || _server.uaServer()->namespaces() != _import.namespacesBefore)
+            reloadServer();
+    } else if (_nodeSets.finishModel(_import, &error)) {
+        _project.nodeSetFiles.append(_import.path);
+        announceNodes(_importWarnings);
+        emit projectEdited();
+    }
+    _importSnapshot.reset();
+    _importWarnings.clear();
+    _import = {};
+    emit importFinished(error);
+}
+
+///
+/// \brief Makes the imported model visible to project observers.
+///
+void ServerController::publishModel(const QString &path)
+{
     _project.nodeSetFiles.append(path);
     rebuildNodes();
     emit projectEdited();
-    return true;
 }
 
 ///
@@ -765,7 +868,8 @@ bool ServerController::isRunning() const
 ///
 ServerSnapshot ServerController::snapshot(const QDateTime &now) const
 {
-    ServerSnapshot result = SnapshotBuilder::build(_project, _server, _addressSpace, now, _nodeSets.nodeCount());
+    ServerSnapshot result = _importSnapshot ? *_importSnapshot
+        : SnapshotBuilder::build(_project, _server, _addressSpace, now, _nodeSets.nodeCount());
     const QHash<QString, QString> modelFiles = _nodeSets.modelNamespaces();
     for (NamespaceInfo &ns : result.namespaces)
         ns.modelFile = modelFiles.value(ns.uri);
@@ -781,6 +885,8 @@ ServerSnapshot ServerController::snapshot(const QDateTime &now) const
 ///
 ServerStatus ServerController::status(const QDateTime &now) const
 {
+    if (_importThread)
+        return _importStatus;
     return SnapshotBuilder::status(_project, _server, _addressSpace, now, _nodeSets.nodeCount());
 }
 
@@ -861,23 +967,42 @@ bool ServerController::restart()
 ///
 void ServerController::rebuildNodes()
 {
+    announceNodes(prepareNodes());
+}
+
+///
+/// \brief Collect diagnostics for delivery after the address space is consistent.
+///
+QList<LogEntry> ServerController::prepareNodes()
+{
+    QList<LogEntry> warnings;
     const QStringList problems = _addressSpace.build(_project.nodes);
     for (const QString &problem : problems)
-        appendLog(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
+        warnings.append(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
                                    tr("Node skipped: %1").arg(problem)));
     QStringList modelProblems;
     _modelSettings = ModelVariables::resolve(_project.modelVariables, *_server.uaServer(), &modelProblems);
     modelProblems += _addressSpace.attach(_modelSettings);
     for (const QString &problem : std::as_const(modelProblems))
-        appendLog(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
+        warnings.append(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
                                    tr("Model variable settings skipped: %1").arg(problem)));
     QStringList methodProblems;
     _methods.setResponses(ModelMethods::resolve(_project.modelMethods, *_server.uaServer(), &methodProblems));
     for (const QString &problem : std::as_const(methodProblems))
-        appendLog(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
+        warnings.append(LogMapper::entry(LogEntry::Level::Warning, LogEntry::Category::Server,
                                    tr("Model method response skipped: %1").arg(problem)));
     _engine.setVariables(SimulationEngine::variablesOf(_project.nodes)
                          + SimulationEngine::variablesOf(_modelSettings));
+    return warnings;
+}
+
+///
+/// \brief Publish diagnostics and the rebuilt tree together on the controller thread.
+///
+void ServerController::announceNodes(const QList<LogEntry> &warnings)
+{
+    for (const auto &entry : warnings)
+        appendLog(entry);
     emit projectChanged();
 }
 
