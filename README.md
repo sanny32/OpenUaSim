@@ -1,6 +1,7 @@
 # OpenUaSim
 
 [![Build and Test](https://github.com/sanny32/OpenUaSim/actions/workflows/build-test.yml/badge.svg)](https://github.com/sanny32/OpenUaSim/actions/workflows/build-test.yml)
+[![Latest release](https://img.shields.io/github/v/release/sanny32/OpenUaSim)](https://github.com/sanny32/OpenUaSim/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 OpenUaSim is an open source OPC UA simulation server with a desktop UI, built on
@@ -62,13 +63,6 @@ a method can copy its first input into a setpoint variable and return that
 variable's updated value. A configured Bad response status performs no assignments.
 An unavailable source or target returns `BadConfigurationError`; already completed
 assignments are retained if a later runtime error occurs.
-
-Simulation sources sample the existing waveform generator using elapsed time
-since the server's first scenario call. Project variable references retain
-namespace index 1; imported references use namespace URIs so model load order
-does not change their meaning. Scenarios are saved in project format 3; older
-project formats remain readable. Changing a project method's signature rebuilds
-the address space; changing its response sources or actions applies live.
 
 ## Quick start
 
@@ -159,4 +153,10 @@ Pull requests are welcome.
 
 ## MIT License
 
-Copyright (c) 2026 Alexandr Ananev. See [LICENSE](LICENSE) for the full text.
+Copyright 2026 Alexandr Ananev [mail@ananev.org]
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
