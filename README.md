@@ -41,7 +41,7 @@ Qt 6 and [QUaServer](https://github.com/sanny32/QUaServer).
 ### Limitations
 
 All enabled endpoints share one TCP port.
-Method scenarios currently support `SET` actions; delayed `WAIT` actions are not supported.
+Method scenarios currently support `SET` actions. Delayed `WAIT` actions are not supported.
 Simulation sources produce scalar values.
 
 ### Method scenarios
