@@ -158,6 +158,7 @@ private slots:
     void comparesNumericVersions();
     void comparesPreReleaseSuffixes();
     void comparesShortPreReleaseSuffixes();
+    void ignoresCommitBuildSuffix();
     void ranksDevBuildsBelowPreReleases();
     void rejectsInvalidCandidates();
     void sendsGithubReleaseRequest();
@@ -238,6 +239,18 @@ void TestUpdateChecker::comparesShortPreReleaseSuffixes()
     QVERIFY(UpdateChecker::isVersionNewer(QStringLiteral("1.0.0"), QStringLiteral("1.0.0-b2")));
     QVERIFY(!UpdateChecker::isVersionNewer(QStringLiteral("1.0.0-b2"), QStringLiteral("1.0.0")));
     QVERIFY(!UpdateChecker::isVersionNewer(QStringLiteral("1.0.0-b1"), QStringLiteral("1.0.0-beta1")));
+}
+
+///
+/// \brief Verifies a main-branch +<commit> suffix compares as its release version.
+///
+void TestUpdateChecker::ignoresCommitBuildSuffix()
+{
+    QVERIFY(!UpdateChecker::isVersionNewer(QStringLiteral("1.0.1+abc1234"), QStringLiteral("1.0.1")));
+    QVERIFY(!UpdateChecker::isVersionNewer(QStringLiteral("1.0.1"), QStringLiteral("1.0.1+abc1234")));
+    QVERIFY(UpdateChecker::isVersionNewer(QStringLiteral("1.0.2"), QStringLiteral("1.0.1+abc1234")));
+    QVERIFY(UpdateChecker::isVersionNewer(QStringLiteral("1.0.1"), QStringLiteral("1.0.1-rc1+abc1234")));
+    QVERIFY(!UpdateChecker::isVersionNewer(QStringLiteral("1.0.1-rc1+abc1234"), QStringLiteral("1.0.1")));
 }
 
 ///

@@ -12,6 +12,7 @@ class BuildScriptsTest : public QObject
 
 private slots:
     void dependencyVersion();
+    void projectVersion();
     void bash();
     void powershell();
     void packaging();
@@ -41,6 +42,28 @@ void BuildScriptsTest::dependencyVersion()
                           QStringLiteral("-DFIXTURE_ROOT=%1").arg(fixture.path()),
                           QStringLiteral("-P"),
                           QStringLiteral(OUASIM_SOURCE_DIR "/src/tests/buildscripts/test_dependency_version.cmake")});
+    QVERIFY(process.waitForStarted());
+    QVERIFY(process.waitForFinished(30000));
+    const QByteArray output = process.readAll();
+    QVERIFY2(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0, output.constData());
+}
+
+///
+/// \brief Adds +<commit> on main and leaves tag, feature and non-Git builds unchanged.
+///
+void BuildScriptsTest::projectVersion()
+{
+    const QString cmake = QStandardPaths::findExecutable(QStringLiteral("cmake"));
+    if (cmake.isEmpty() || QStandardPaths::findExecutable(QStringLiteral("git")).isEmpty())
+        QSKIP("CMake and Git are required");
+    QTemporaryDir fixture;
+    QVERIFY(fixture.isValid());
+    QProcess process;
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(cmake, {QStringLiteral("-DOUASIM_SOURCE_ROOT=" OUASIM_SOURCE_DIR),
+                          QStringLiteral("-DFIXTURE_ROOT=%1").arg(fixture.path()),
+                          QStringLiteral("-P"),
+                          QStringLiteral(OUASIM_SOURCE_DIR "/src/tests/buildscripts/test_project_version.cmake")});
     QVERIFY(process.waitForStarted());
     QVERIFY(process.waitForFinished(30000));
     const QByteArray output = process.readAll();

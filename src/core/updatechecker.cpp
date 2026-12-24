@@ -59,13 +59,16 @@ struct ParsedVersion
 /// \return Parsed version.
 ///
 /// Release tags also use the a/b shorthands for alpha/beta.
+/// A `+<commit>` build suffix does not change ordering.
 ///
 ParsedVersion parseVersion(const QString &str)
 {
     ParsedVersion v;
-    const int dash = str.indexOf('-');
-    const QString numPart = dash >= 0 ? str.left(dash) : str;
-    const QString suffix = dash >= 0 ? str.mid(dash + 1).toLower() : QString();
+    const int plus = str.indexOf(QLatin1Char('+'));
+    const QString withoutBuild = plus >= 0 ? str.left(plus) : str;
+    const int dash = withoutBuild.indexOf(QLatin1Char('-'));
+    const QString numPart = dash >= 0 ? withoutBuild.left(dash) : withoutBuild;
+    const QString suffix = dash >= 0 ? withoutBuild.mid(dash + 1).toLower() : QString();
 
     v.numeric = QVersionNumber::fromString(numPart);
     if (suffix.isEmpty()) {

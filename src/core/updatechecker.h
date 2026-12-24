@@ -19,9 +19,9 @@ class QNetworkReply;
 ///
 /// The checker compares the highest published release tag against APP_VERSION,
 /// understanding semantic pre-release suffixes (rc/beta/alpha and the b/a
-/// shorthands). Releases flagged as pre-release on GitHub are included, drafts
-/// are not. Results are reported through signals so callers can present them
-/// however they like.
+/// shorthands). A `+<commit>` build suffix is ignored. Releases flagged as
+/// pre-release on GitHub are included, drafts are not. Results are reported
+/// through signals so callers can present them however they like.
 ///
 class UpdateChecker : public QObject
 {
