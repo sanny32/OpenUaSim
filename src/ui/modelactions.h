@@ -62,10 +62,21 @@ public:
     ///
     bool exportNamespaceTo(const QString &fileName, const QString &namespaceUri);
 
+    ///
+    /// \brief Requests cancellation without unlocking the project until the worker returns.
+    ///
+    void cancelImport();
+
+signals:
+    ///
+    /// \brief Reports import activity, with empty text when the server is available again.
+    ///
+    void importProgress(const QString &text, bool cancellable);
+
 private:
     void finishImport(const QString &error);
-    void cancelImport();
-    class QProgressDialog *_progress = nullptr;
+    enum class ImportState { Idle, Loading, Cancelling };
+    ImportState _importState = ImportState::Idle;
     void exportNamespace(const QString &namespaceUri);
     void confirmRemoveModel(const QString &fileName);
     void removePendingModel();

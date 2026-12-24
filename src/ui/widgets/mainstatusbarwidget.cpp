@@ -6,6 +6,9 @@
 /// \brief Implements the content of the main window status bar.
 ///
 
+#include <QShortcut>
+
+#include "appicons.h"
 #include "data/serverstatus.h"
 #include "mainstatusbarwidget.h"
 #include "ui_mainstatusbarwidget.h"
@@ -20,6 +23,26 @@ MainStatusBarWidget::MainStatusBarWidget(QWidget *parent)
 {
     ui->setupUi(this);
     ui->serverIndicator->setColoredText(true);
+    ui->cancelImportButton->setIcon(AppIcons::icon(QStringLiteral("x")));
+    setProgress({}, false);
+    connect(ui->cancelImportButton, &QToolButton::clicked, this, &MainStatusBarWidget::cancelRequested);
+    auto *escape = new QShortcut(QKeySequence(Qt::Key_Escape), ui->cancelImportButton);
+    connect(escape, &QShortcut::activated, this, &MainStatusBarWidget::cancelRequested);
+}
+
+///
+/// \brief Temporarily replaces the trailing note with activity and optional cancellation.
+/// \param text Operation description, empty when idle.
+/// \param cancellable Whether the user can request cancellation.
+///
+void MainStatusBarWidget::setProgress(const QString &text, bool cancellable)
+{
+    const bool busy = !text.isEmpty();
+    ui->trailingLabel->setVisible(!busy);
+    ui->progressLabel->setText(text);
+    ui->progressLabel->setVisible(busy);
+    ui->operationProgress->setVisible(busy);
+    ui->cancelImportButton->setVisible(busy && cancellable);
 }
 
 ///

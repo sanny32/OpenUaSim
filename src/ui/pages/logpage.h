@@ -60,8 +60,10 @@ signals:
 
 protected:
     void changeEvent(QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
+    void stretchMessageColumn();
     void applyFilters();
     void showEntry(const QModelIndex &current);
     void refreshDetails();

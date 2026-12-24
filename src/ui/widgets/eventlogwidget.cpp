@@ -123,7 +123,7 @@ void EventLogWidget::copyEntry()
     const QStringList fields = {
         current.siblingAtColumn(LogModel::ColTime).data().toString(),
         current.siblingAtColumn(LogModel::ColLevel).data().toString(),
-        current.siblingAtColumn(LogModel::ColMessage).data().toString(),
+        _model->item(current.row()).message,
     };
     QGuiApplication::clipboard()->setText(fields.join(QLatin1Char('\t')));
 }

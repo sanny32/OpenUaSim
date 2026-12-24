@@ -53,6 +53,19 @@ public:
     ///
     QString trailingText() const;
 
+    ///
+    /// \brief Temporarily replaces the trailing note with activity and optional cancellation.
+    /// \param text Operation description, empty when idle.
+    /// \param cancellable Whether the user can request cancellation.
+    ///
+    void setProgress(const QString &text, bool cancellable);
+
+signals:
+    ///
+    /// \brief Requests cancellation of the active import.
+    ///
+    void cancelRequested();
+
 protected:
     void changeEvent(QEvent *event) override;
 

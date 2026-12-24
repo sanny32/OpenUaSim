@@ -78,6 +78,19 @@ ServerController::~ServerController()
 }
 
 ///
+/// \brief Transfers the stopped, parentless controller and its services during startup.
+/// \param target Thread that will serve the project.
+///
+void ServerController::transferToThread(QThread *target)
+{
+    moveRuntimeTo(target);
+    _nodeSets.moveToThread(target);
+    _methods.moveToThread(target);
+    _pki.moveToThread(target);
+    moveToThread(target);
+}
+
+///
 /// \brief Replaces the served project and rebuilds its nodes. Models the new project does not import are
 ///        unloaded by recreating the server, which restarts a running one; otherwise it keeps running.
 /// \param project Project to serve; nodes without node ids get ids from their browse paths.

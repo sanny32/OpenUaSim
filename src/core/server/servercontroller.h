@@ -47,6 +47,12 @@ public:
     ~ServerController() override;
 
     ///
+    /// \brief Transfers the stopped, parentless controller and its services during startup.
+    /// \param target Thread that will serve the project.
+    ///
+    void transferToThread(QThread *target);
+
+    ///
     /// \brief Replaces the served project and rebuilds its nodes. Models the new project does not import are
     ///        unloaded by recreating the server, which restarts a running one; otherwise it keeps running.
     /// \param project Project to serve; nodes without node ids get ids from their browse paths.

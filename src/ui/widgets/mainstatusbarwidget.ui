@@ -43,6 +43,45 @@
     </spacer>
    </item>
    <item>
+    <widget class="ElidedLabel" name="progressLabel"/>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="progressLayout">
+     <property name="spacing">
+      <number>2</number>
+     </property>
+     <item>
+      <widget class="QProgressBar" name="operationProgress">
+       <property name="minimumSize">
+        <size><width>100</width><height>0</height></size>
+       </property>
+       <property name="maximumSize">
+        <size><width>120</width><height>14</height></size>
+       </property>
+       <property name="maximum">
+        <number>0</number>
+       </property>
+       <property name="textVisible">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="cancelImportButton">
+       <property name="toolTip">
+        <string>Cancel import (Esc)</string>
+       </property>
+       <property name="accessibleName">
+        <string>Cancel import</string>
+       </property>
+       <property name="autoRaise">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
     <widget class="ElidedLabel" name="trailingLabel"/>
    </item>
   </layout>

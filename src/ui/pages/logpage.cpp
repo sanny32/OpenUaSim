@@ -6,7 +6,9 @@
 /// \brief Implements the server log page.
 ///
 
+#include <QHeaderView>
 #include <QMenu>
+#include <QShowEvent>
 
 #include "appicons.h"
 #include "formatting.h"
@@ -73,7 +75,34 @@ void LogPage::setLogModel(LogModel *model)
     ui->logView->setColumnWidth(LogModel::ColTime, 170);
     ui->logView->setColumnWidth(LogModel::ColLevel, 110);
     ui->logView->setColumnWidth(LogModel::ColCategory, 105);
+    stretchMessageColumn();
     refreshDetails();
+}
+
+///
+/// \brief Gives the message column the width the other columns leave free.
+///
+/// A restored header can turn stretching off and keep the message at a fixed width, so the text
+/// is cut off while the table still has empty space on the right.
+///
+void LogPage::stretchMessageColumn()
+{
+    QHeaderView *header = ui->logView->horizontalHeader();
+    if (header->count() <= LogModel::ColMessage)
+        return;
+    // stretchLastSection ignores a Stretch resize mode on the last column.
+    header->setStretchLastSection(false);
+    header->setSectionResizeMode(LogModel::ColMessage, QHeaderView::Stretch);
+}
+
+///
+/// \brief Fills the message column after a restored header has replaced the column modes.
+/// \param event Show event.
+///
+void LogPage::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    stretchMessageColumn();
 }
 
 ///

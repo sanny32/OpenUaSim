@@ -8,6 +8,7 @@
 #include <QDoubleSpinBox>
 #include <QGroupBox>
 #include <QLabel>
+#include <QLayout>
 #include <QApplication>
 #include <QFontDatabase>
 #include <QLineEdit>
@@ -19,6 +20,8 @@
 #include <QScrollArea>
 #include <QSignalSpy>
 #include <QProgressDialog>
+#include <QProgressBar>
+#include <QRegularExpression>
 #include <QHeaderView>
 #include <QSpinBox>
 #include <QSplitter>
@@ -50,6 +53,7 @@
 #include "modelactions.h"
 #include "objectspage.h"
 #include "project/projectdocument.h"
+#include "project/projectfile.h"
 #include "project/projectnodes.h"
 #include "server/servercontroller.h"
 #include "server/serverlaunch.h"
@@ -91,7 +95,12 @@ class TestMainWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void startupRestoresProject();
+    void startupFallsBackToDefault();
+    void closeDuringStartup();
     void importWhileRunning();
+    void cancelImportFromStatusBar_data();
+    void cancelImportFromStatusBar();
     void init();
     void hasAllPages();
     void opensAboutDialog();
@@ -1059,6 +1068,9 @@ void TestMainWindow::importsAndExportsModels()
     QVERIFY(box);
     QVERIFY(!messageText(box).isEmpty());
     QCOMPARE(box->windowTitle(), QStringLiteral("Model not imported"));
+    QVERIFY(child<QProgressBar>(window, "operationProgress")->isHidden());
+    QVERIFY(window.centralWidget()->isEnabled());
+    QVERIFY(window.menuBar()->isEnabled());
     box->close();
 }
 
@@ -1261,6 +1273,151 @@ void TestMainWindow::pagesKeepSidePaneWidths()
     QTRY_COMPARE(splitter->sizes(), initial);
 }
 
+///
+/// \brief Checks the loading indicator, GUI responsiveness and server restoration with the saved endpoints.
+///
+void TestMainWindow::startupRestoresProject()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString fileName = directory.filePath(QStringLiteral("startup.ouasim"));
+    ProjectConfig project = TestProject::create();
+    project.endpoints.first().port = TestPort::freePort();
+    project.nodeSetFiles = { qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET",
+                                                 QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml")) };
+    QVERIFY(ProjectFile::save(project, fileName));
+    SettingsStore().setValue(QStringLiteral("project/lastFile"), fileName);
+    ServerLaunch::setRestoreEnabled(true);
+    ServerLaunch::remember(true);
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("QObject::(startTimer|killTimer|moveToThread).*")));
+    MainWindow window;
+    window.show();
+    QElapsedTimer clock;
+    clock.start();
+    window.loadStartupProject();
+    const qint64 indicatorDelay = clock.elapsed();
+    window.loadStartupProject();
+    QVERIFY(!window.findChild<QProgressDialog *>());
+    auto *bar = window.findChild<MainStatusBarWidget *>();
+    QVERIFY(bar);
+    auto *progress = child<QProgressBar>(*bar, "operationProgress");
+    QVERIFY(progress->isVisible());
+    QCOMPARE(progress->minimum(), progress->maximum());
+    QVERIFY(progress->width() <= 120);
+    QCOMPARE(child<QLabel>(*bar, "progressLabel")->text(), QStringLiteral("Loading project…"));
+    QVERIFY(child<QToolButton>(*bar, "cancelImportButton")->isHidden());
+    QVERIFY(!window.centralWidget()->isEnabled());
+    QVERIFY(!window.menuBar()->isEnabled());
+    QVERIFY(!window.modelActions());
+    QTimer heartbeat;
+    qint64 longestPause = 0;
+    connect(&heartbeat, &QTimer::timeout, &window, [&] { longestPause = qMax(longestPause, clock.restart()); });
+    heartbeat.start(10);
+    QTRY_VERIFY_WITH_TIMEOUT(window.modelActions(), 180000);
+    longestPause = qMax(longestPause, clock.elapsed());
+    if (qEnvironmentVariableIsSet("OUASIM_TEST_LARGE_NODESET"))
+        qInfo() << "Indicator delay (ms)" << indicatorDelay << "Longest GUI pause (ms)" << longestPause;
+    QVERIFY(longestPause < 3000);
+    QVERIFY(progress->isHidden());
+    QVERIFY(window.centralWidget()->isEnabled());
+    QVERIFY(window.menuBar()->isEnabled());
+    QVERIFY(window.windowTitle().contains(QStringLiteral("startup.ouasim")));
+    QVERIFY(!window.isWindowModified());
+    QVERIFY(child<QLineEdit>(window, "endpointEdit")->text().contains(QString::number(project.endpoints.first().port)));
+    QVERIFY(child<QAction>(window, "actionStopServer")->isEnabled());
+    ServerLaunch::remember(false);
+    QVERIFY(window.close());
+}
+
+///
+/// \brief A missing last file must leave the default project usable.
+///
+void TestMainWindow::startupFallsBackToDefault()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    SettingsStore().setValue(QStringLiteral("project/lastFile"), directory.filePath(QStringLiteral("missing.ouasim")));
+    ServerLaunch::remember(false);
+    MainWindow window;
+    window.show();
+    window.loadStartupProject();
+    QTRY_VERIFY_WITH_TIMEOUT(window.modelActions(), 15000);
+    QVERIFY(window.windowTitle().contains(QStringLiteral("Untitled")));
+    QVERIFY(child<QAction>(window, "actionStartServer")->isEnabled());
+    QVERIFY(window.saveProjectTo(directory.filePath(QStringLiteral("default.ouasim"))));
+}
+
+///
+/// \brief Shutdown can precede delivery of the queued startup completion.
+///
+void TestMainWindow::closeDuringStartup()
+{
+    SettingsStore().remove(QStringLiteral("project/lastFile"));
+    MainWindow window;
+    window.show();
+    window.loadStartupProject();
+    QCoreApplication::processEvents();
+    QVERIFY(window.close());
+}
+
+///
+/// \brief Exercise both ways to cancel without a modal dialog.
+///
+void TestMainWindow::cancelImportFromStatusBar_data()
+{
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("button") << false;
+    QTest::newRow("escape") << true;
+}
+
+///
+/// \brief Cancellation keeps the project locked until the worker has rolled back.
+///
+void TestMainWindow::cancelImportFromStatusBar()
+{
+    QFETCH(bool, keyboard);
+    ServerController controller;
+    controller.setProject(TestProject::create());
+    MainWindow window;
+    window.setController(&controller);
+    window.show();
+    QCoreApplication::processEvents();
+    auto *bar = window.findChild<MainStatusBarWidget *>();
+    QVERIFY(bar);
+    auto *cancel = child<QToolButton>(*bar, "cancelImportButton");
+    auto *progress = child<QProgressBar>(*bar, "operationProgress");
+    auto *label = child<QLabel>(*bar, "progressLabel");
+    QSignalSpy finished(&controller, &ServerController::importFinished);
+    window.modelActions()->importModelFrom(QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml"));
+    QVERIFY(cancel->isVisible() && cancel->isEnabled());
+    bar->layout()->activate();
+    QCOMPARE(cancel->geometry().left() - progress->geometry().right() - 1, 2);
+    QVERIFY(!cancel->icon().isNull());
+    QVERIFY(cancel->text().isEmpty());
+    QCOMPARE(cancel->toolTip(), QStringLiteral("Cancel import (Esc)"));
+    QCOMPARE(cancel->accessibleName(), QStringLiteral("Cancel import"));
+    QVERIFY(label->text().contains(QStringLiteral("mixer.NodeSet2.xml")));
+    QVERIFY(child<QLabel>(*bar, "trailingLabel")->isHidden());
+    QSignalSpy newProject(child<QAction>(window, "actionNewProject"), &QAction::triggered);
+    QTest::keyClick(&window, Qt::Key_N, Qt::ControlModifier);
+    QVERIFY(newProject.isEmpty());
+    if (keyboard)
+        QTest::keyClick(&window, Qt::Key_Escape);
+    else
+        cancel->click();
+    QVERIFY(cancel->isHidden());
+    QVERIFY(progress->isVisible());
+    QCOMPARE(label->text(), QStringLiteral("Cancelling…"));
+    QVERIFY(!window.centralWidget()->isEnabled());
+    QVERIFY(!window.close());
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(controller.project().nodeSetFiles.isEmpty());
+    QVERIFY(progress->isHidden());
+    QVERIFY(child<QLabel>(*bar, "trailingLabel")->isVisible());
+    QVERIFY(window.centralWidget()->isEnabled());
+    QVERIFY(window.menuBar()->isEnabled());
+}
+
 void TestMainWindow::importWhileRunning()
 {
     ProjectConfig project = TestProject::create();
@@ -1270,6 +1427,7 @@ void TestMainWindow::importWhileRunning()
     QVERIFY(controller.start());
     MainWindow window;
     window.setController(&controller);
+    window.show();
     QSignalSpy finished(&controller, &ServerController::importFinished);
     const QString path = qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET",
                                               QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml"));
@@ -1280,8 +1438,11 @@ void TestMainWindow::importWhileRunning()
     connect(&heartbeat, &QTimer::timeout, &window, [&] { longestPause = qMax(longestPause, clock.restart()); });
     heartbeat.start(50);
     window.modelActions()->importModelFrom(path);
-    auto *progress = window.findChild<QProgressDialog *>();
-    QVERIFY(progress && progress->isVisible());
+    QVERIFY(!window.findChild<QProgressDialog *>());
+    auto *progress = child<QProgressBar>(window, "operationProgress");
+    QVERIFY(progress->isVisible());
+    QVERIFY(!window.menuBar()->isEnabled());
+    QVERIFY(!window.centralWidget()->isEnabled());
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 180000);
     longestPause = qMax(longestPause, clock.elapsed());
     if (qEnvironmentVariableIsSet("OUASIM_TEST_LARGE_NODESET"))
@@ -1290,7 +1451,9 @@ void TestMainWindow::importWhileRunning()
     QCOMPARE(finished.first().first().toString(), QString());
     QVERIFY(controller.isRunning());
     QCOMPARE(controller.project().nodeSetFiles.size(), 1);
-    QTRY_VERIFY(!window.findChild<QProgressDialog *>());
+    QVERIFY(progress->isHidden());
+    QVERIFY(window.centralWidget()->isEnabled());
+    QVERIFY(window.menuBar()->isEnabled());
     controller.stop();
 }
 

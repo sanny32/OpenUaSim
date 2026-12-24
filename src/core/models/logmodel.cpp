@@ -50,7 +50,11 @@ QVariant LogModel::data(const QModelIndex &index, int role) const
     case ColTime:     return Formatting::preciseDateTime(entry.time);
     case ColLevel:    return levelText(entry.level);
     case ColCategory: return categoryText(entry.category);
-    case ColMessage:  return entry.message;
+    case ColMessage: {
+        // Qt expands open62541's tab separators differently during elision and painting.
+        QString text = entry.message;
+        return text.replace(QLatin1Char('\t'), QLatin1Char(' '));
+    }
     default:          return {};
     }
 }

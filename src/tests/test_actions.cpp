@@ -4,7 +4,6 @@
 #include <memory>
 
 #include <QLabel>
-#include <QProgressDialog>
 #include <QSignalSpy>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -219,18 +218,22 @@ void TestActions::cancelModelImport()
     ModelActions actions(*_controller, &page, _window.get());
     QSignalSpy finished(_controller.get(), &ServerController::importFinished);
     QSignalSpy edited(_controller.get(), &ServerController::projectEdited);
+    QSignalSpy progress(&actions, &ModelActions::importProgress);
     const int initial = _controller->status().totalNodes;
     const QString path = testData(QStringLiteral("mixer.NodeSet2.xml"));
     actions.importModelFrom(qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET", path));
     if (qEnvironmentVariableIsSet("OUASIM_TEST_LARGE_NODESET"))
         QTest::qWait(200);
-    auto *progress = _window->findChild<QProgressDialog *>();
-    QVERIFY(progress);
-    auto *cancel = progress->findChild<QPushButton *>();
-    QVERIFY(cancel);
-    cancel->click();
-    QVERIFY(progress->isVisible());
+    QCOMPARE(progress.size(), 1);
+    QVERIFY(progress.first().at(1).toBool());
+    actions.cancelImport();
+    actions.cancelImport();
+    QCOMPARE(progress.size(), 2);
+    QVERIFY(!progress.last().at(0).toString().isEmpty());
+    QVERIFY(!progress.last().at(1).toBool());
     QTRY_COMPARE(finished.size(), 1);
+    QCOMPARE(progress.size(), 3);
+    QVERIFY(progress.last().at(0).toString().isEmpty());
     QVERIFY(edited.isEmpty());
     QVERIFY(_controller->project().nodeSetFiles.isEmpty());
     QCOMPARE(_controller->status().totalNodes, initial);

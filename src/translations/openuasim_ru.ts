@@ -1098,6 +1098,14 @@
 <context>
     <name>MainStatusBarWidget</name>
     <message>
+        <source>Cancel import (Esc)</source>
+        <translation>Отменить импорт (Esc)</translation>
+    </message>
+    <message>
+        <source>Cancel import</source>
+        <translation>Отменить импорт</translation>
+    </message>
+    <message>
         <source>Server running</source>
         <translation>Сервер работает</translation>
     </message>
@@ -1359,6 +1367,10 @@
     <message>
         <source>Later</source>
         <translation>Позже</translation>
+    </message>
+    <message>
+        <source>Loading project…</source>
+        <translation>Загрузка проекта…</translation>
     </message>
     <message>
         <source>Project not opened</source>
@@ -1838,6 +1850,14 @@
 </context>
 <context>
     <name>ModelActions</name>
+    <message>
+        <source>Importing %1…</source>
+        <translation>Импорт %1…</translation>
+    </message>
+    <message>
+        <source>Cancelling…</source>
+        <translation>Отмена импорта…</translation>
+    </message>
     <message>
         <source>NodeSet2 XML (*.xml)</source>
         <translation>NodeSet2 XML (*.xml)</translation>

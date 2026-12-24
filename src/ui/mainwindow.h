@@ -59,6 +59,11 @@ public:
     ~MainWindow() override;
 
     ///
+    /// \brief Restores the last project in the background after the window is shown.
+    ///
+    void loadStartupProject();
+
+    ///
     /// \brief Shows a server state on every page.
     /// \param snapshot Server state to show.
     ///
@@ -128,6 +133,12 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    class Startup;
+    Startup *_startup = nullptr;
+    bool _busy = false;
+    void setProgress(const QString &text, bool cancellable);
+    void beginStartup();
+    void finishStartup();
     void restoreSettings();
     void saveSettings();
     void setupIcons();

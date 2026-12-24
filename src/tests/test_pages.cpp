@@ -300,6 +300,7 @@ private slots:
     void logPageSelectsFirstEntryWhenFilledLater();
     void logPageDetailsAndClear();
     void logPageExportsVisibleEntries();
+    void logPageMessageColumnUsesFreeSpace();
     void namespacesPageRequestsImportAndExport();
     void namespacesPageRemovesImportedModels();
     void objectsPageShowsImportedVariablesReadOnly();
@@ -2241,6 +2242,40 @@ void TestPages::logPageDetailsAndClear()
     QCOMPARE(model.rowCount(), 0);
     QVERIFY(text(page, "timeEdit").isEmpty());
     QVERIFY(!child<QWidget>(page, "detailsHost")->isEnabled());
+}
+
+///
+/// \brief Lets a long message use the empty space to the right of a restored narrow column.
+///
+void TestPages::logPageMessageColumnUsesFreeSpace()
+{
+    LogEntry entry;
+    entry.time = QDateTime(QDate(2026, 12, 24), QTime(11, 11, 6, 227));
+    entry.level = LogEntry::Level::Info;
+    entry.category = LogEntry::Category::Session;
+    entry.message = QStringLiteral("TCP 0\t| SC 0\t| Session \"Administrator\"\t| AddNode (ns=2;s=Line.Tank.Level)");
+    LogModel model;
+    model.setItems({ entry });
+    LogPage page;
+    page.setLogModel(&model);
+    auto *view = child<QTableView>(page, "logView");
+    QHeaderView *header = view->horizontalHeader();
+    header->setStretchLastSection(false);
+    header->setSectionResizeMode(LogModel::ColMessage, QHeaderView::Interactive);
+    view->setColumnWidth(LogModel::ColMessage, 160);
+
+    page.resize(1200, 500);
+    page.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&page));
+    child<QSplitter>(page, "splitter")->setSizes({ 900, 280 });
+    QTRY_COMPARE(header->length(), view->viewport()->width());
+    QVERIFY(view->columnWidth(LogModel::ColMessage) > 160);
+    QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
+    const QRect cell = view->visualRect(view->model()->index(0, LogModel::ColMessage));
+    QVERIFY(cell.right() >= view->viewport()->rect().right() - 1);
+    QCOMPARE(view->model()->index(0, LogModel::ColMessage).data().toString(),
+             QStringLiteral("TCP 0 | SC 0 | Session \"Administrator\" | AddNode (ns=2;s=Line.Tank.Level)"));
+    QCOMPARE(child<QPlainTextEdit>(page, "messageEdit")->toPlainText(), entry.message);
 }
 
 void TestPages::logPageExportsVisibleEntries()

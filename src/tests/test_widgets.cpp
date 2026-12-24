@@ -559,7 +559,7 @@ void TestWidgets::eventLogCopiesSelectedEntry()
     LogEntry second;
     second.time = time;
     second.level = LogEntry::Level::Error;
-    second.message = QStringLiteral("Cannot validate the server certificate");
+    second.message = QStringLiteral("TCP 0\t| SC 0\t| Cannot validate the server certificate");
     model.setItems({ first, second });
     const QString stamp = Formatting::preciseDateTime(time);
     EventLogWidget widget;

@@ -7,6 +7,7 @@
 ///
 
 #include <memory>
+#include <optional>
 
 #include <QActionGroup>
 #include <QApplication>
@@ -15,6 +16,7 @@
 #include <QDesktopServices>
 #include <QUrl>
 #include <QPushButton>
+#include <QThread>
 #include <QTimer>
 
 #include "addnodedialog.h"
@@ -65,6 +67,44 @@ QString projectDialogPath(const QString &fileName)
 }
 
 }
+
+///
+/// \brief Owns the project for the lifetime of the window.
+///
+class MainWindow::Startup final : public QThread
+{
+public:
+    using QThread::QThread;
+
+    // QUaServer's unparented iteration timer must be created on the thread that starts the server.
+    ServerController controller;
+    ProjectDocument document{ &controller };
+    std::optional<ServerSnapshot> snapshot;
+
+    ///
+    /// \brief Give the worker exclusive access until the first snapshot is complete.
+    ///
+    void load()
+    {
+        controller.addressSpace().setIconImages(&AppIcons::imagePng);
+        controller.transferToThread(this);
+        document.moveToThread(this);
+        start();
+    }
+
+private:
+    ///
+    /// \brief Prepare the first snapshot before transferring the stopped server to the GUI.
+    ///
+    void run() override
+    {
+        document.openLast();
+        controller.ensureServerCertificate();
+        snapshot = controller.snapshot();
+        document.moveToThread(thread());
+        controller.transferToThread(thread());
+    }
+};
 
 ///
 /// \brief Builds the window.
@@ -141,7 +181,57 @@ void MainWindow::saveSettings()
 ///
 MainWindow::~MainWindow()
 {
+    if (_startup) {
+        _startup->wait();
+        // Stopping the owned server emits log and session updates during widget destruction.
+        _startup->controller.disconnect(this);
+    }
     delete ui;
+}
+
+///
+/// \brief Restores the last project in the background after the window is shown.
+///
+void MainWindow::loadStartupProject()
+{
+    if (_busy || _startup || _controller || _document)
+        return;
+    setProgress(tr("Loading project…"), false);
+    QTimer::singleShot(0, this, &MainWindow::beginStartup);
+}
+
+///
+/// \brief Keep the status bar interactive while the worker has exclusive access to the server.
+///
+void MainWindow::setProgress(const QString &text, bool cancellable)
+{
+    _busy = !text.isEmpty();
+    ui->menuBar->setEnabled(!_busy);
+    ui->centralWidget->setEnabled(!_busy);
+    _statusWidget->setProgress(text, cancellable);
+}
+
+///
+/// \brief Defer server construction until the window enters the event loop.
+///
+void MainWindow::beginStartup()
+{
+    _startup = new Startup(this);
+    connect(_startup, &QThread::finished, this, &MainWindow::finishStartup, Qt::QueuedConnection);
+    _startup->load();
+}
+
+///
+/// \brief Bind the prepared project before restoring the saved server state.
+///
+void MainWindow::finishStartup()
+{
+    _startup->wait();
+    setController(&_startup->controller);
+    _startup->snapshot.reset();
+    setDocument(&_startup->document);
+    setProgress({}, false);
+    ServerLaunch::restore(*_controller);
 }
 
 ///
@@ -199,6 +289,8 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionUserAccounts, &QAction::triggered, this, &MainWindow::showUsersDialog);
     _certificateActions = new CertificateActions(*controller, ui->certificatesPage, this);
     _modelActions = new ModelActions(*controller, ui->namespacesPage, this);
+    connect(_modelActions, &ModelActions::importProgress, this, &MainWindow::setProgress);
+    connect(_statusWidget, &MainStatusBarWidget::cancelRequested, _modelActions, &ModelActions::cancelImport);
     connect(ui->actionImportModel, &QAction::triggered, _modelActions, &ModelActions::importModel);
     connect(ui->actionExportModel, &QAction::triggered, _modelActions, &ModelActions::exportModel);
     connect(ui->endpointsPage, &EndpointsPage::endpointsChangeRequested, this, &MainWindow::applyEndpoints);
@@ -209,7 +301,10 @@ void MainWindow::setController(ServerController *controller)
     _statusTimer->setInterval(kStatusRefreshMs);
     connect(_statusTimer, &QTimer::timeout, this, &MainWindow::refreshStatus);
     _statusTimer->start();
-    reloadSnapshot();
+    if (_startup && _startup->snapshot)
+        setSnapshot(*_startup->snapshot);
+    else
+        reloadSnapshot();
     updateNodeActions();
 }
 
@@ -324,6 +419,11 @@ bool MainWindow::exportLogTo(const QString &fileName, const QList<LogEntry> &ent
 ///
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (_busy && _modelActions) {
+        _modelActions->cancelImport();
+        event->ignore();
+        return;
+    }
     if (confirmDiscardChanges()) {
         QMainWindow::closeEvent(event);
         if (event->isAccepted())
