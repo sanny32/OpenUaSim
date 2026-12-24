@@ -47,6 +47,7 @@ private slots:
     void addsTrailingColumnOnlyWhenUsed();
     void findsNodesById();
     void setIconChangesOneNode();
+    void sharesTreeUntilIconEdit();
     void setNodesResetsModel();
 };
 
@@ -169,6 +170,24 @@ void TestTreeModel::setIconChangesOneNode()
     QCOMPARE(changed.count(), 1);
     QVERIFY(model.setIcon(QStringLiteral("motor.speed"), QStringLiteral("zap")));
     QVERIFY(model.setIcon(QStringLiteral("motor.speed"), QString()));
+    QCOMPARE(model.findById(QStringLiteral("motor.speed")).data(ItemRoles::IconName).toString(),
+             QStringLiteral("variable-type"));
+}
+
+///
+/// \brief Checks that the model shares the snapshot and keeps icon edits local.
+///
+void TestTreeModel::sharesTreeUntilIconEdit()
+{
+    const QList<TreeNode> roots = sampleTree();
+    TreeModel model;
+    model.setNodes(roots);
+    QVERIFY(!roots.isDetached());
+    const QModelIndex speed = model.findById(QStringLiteral("motor.speed"));
+    QVERIFY(model.setIcon(QStringLiteral("motor.speed"), QStringLiteral("zap")));
+    QCOMPARE(speed.data(ItemRoles::IconName).toString(), QStringLiteral("zap"));
+    QVERIFY(roots.first().children.first().children.first().icon.isEmpty());
+    model.setNodes(roots);
     QCOMPARE(model.findById(QStringLiteral("motor.speed")).data(ItemRoles::IconName).toString(),
              QStringLiteral("variable-type"));
 }

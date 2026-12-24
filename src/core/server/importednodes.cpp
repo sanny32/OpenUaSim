@@ -169,6 +169,10 @@ void ModelNodeCollector::collectImported(QList<TreeNode> &tree, QHash<QString, Q
     collectTreeIds(tree, _existingNodes);
     const TreeNode objects = importedBranch(QUaNodeId(0, quint32(UA_NS0ID_OBJECTSFOLDER)), QString(), false, variables);
     mergeBranches(tree, objects.children);
+    for (auto &owned : variables) {
+        if (owned.isDetached())
+            owned.squeeze();
+    }
 }
 
 ///
@@ -207,8 +211,15 @@ TreeNode ModelNodeCollector::importedBranch(const QUaNodeId &nodeId, const QStri
     _ancestors.remove(nodeId);
     if (!included && result.children.isEmpty())
         return {};
+    result.children.squeeze();
     if (const auto *variable = qobject_cast<const QUaBaseVariable *>(node)) {
-        const VariableInfo info = describeVariable(*variable, parentId);
+        VariableInfo info = describeVariable(*variable, parentId);
+        if (info.nodeId == result.id)
+            info.nodeId = result.id;
+        if (info.displayName == result.text)
+            info.displayName = result.text;
+        if (info.typeName == QStringLiteral("BaseDataVariableType"))
+            info.typeName = QStringLiteral("BaseDataVariableType");
         result.icon = info.icon;
         result.kind = info.property ? TreeNode::Kind::Property : TreeNode::Kind::Variable;
         if (!_existingNodes.contains(result.id)) {

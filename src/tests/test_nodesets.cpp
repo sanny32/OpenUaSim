@@ -431,6 +431,8 @@ void TestNodeSets::snapshotListsImportedNodes()
     const QList<VariableInfo> variables = snapshot.variables.value(mixer->id);
     QCOMPARE(variables.size(), 1);
     QCOMPARE(variables.first().displayName, QStringLiteral("Speed"));
+    QVERIFY(mixer->children.first().id.isSharedWith(variables.first().nodeId));
+    QVERIFY(mixer->children.first().text.isSharedWith(variables.first().displayName));
     QVERIFY(variables.first().icon.isEmpty());
     QCOMPARE(variables.first().typeIcon, QStringLiteral("variable-type"));
     QCOMPARE(variables.first().dataType, QStringLiteral("Double"));

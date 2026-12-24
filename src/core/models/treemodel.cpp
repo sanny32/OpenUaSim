@@ -10,36 +10,37 @@
 #include "treemodel.h"
 
 ///
-/// \brief Storage node mirroring a TreeNode with a parent link.
+/// \brief Shared sibling list with navigation links only for rows that have children.
 ///
 struct TreeModel::Node
 {
-    TreeNode data;
+    QList<TreeNode> rows;
     Node *parent = nullptr;
     int row = 0;
-    std::vector<std::unique_ptr<Node>> children;
+    std::vector<std::unique_ptr<Node>> branches;
 };
 
 namespace {
 
 ///
-/// \brief Copies a TreeNode subtree below a storage node.
-/// \param source Subtree to copy; its children are copied, not the list itself.
-/// \param target Storage node receiving the children.
-/// \param hasTrailing Set to true when any copied node has trailing text.
+/// \brief Indexes the shared snapshot without allocating a navigation node for each leaf.
 ///
 template <typename Node>
 void appendChildren(const QList<TreeNode> &source, Node *target, bool &hasTrailing)
 {
-    for (const TreeNode &child : source) {
-        auto node = std::make_unique<Node>();
-        node->data = child;
-        node->data.children.clear();
-        node->parent = target;
-        node->row = static_cast<int>(target->children.size());
+    target->rows = source;
+    for (int row = 0; row < source.size(); ++row) {
+        const TreeNode &child = source.at(row);
         hasTrailing = hasTrailing || !child.trailing.isEmpty();
+        if (child.children.isEmpty())
+            continue;
+        if (target->branches.empty())
+            target->branches.resize(source.size());
+        auto node = std::make_unique<Node>();
+        node->parent = target;
+        node->row = row;
         appendChildren(child.children, node.get(), hasTrailing);
-        target->children.push_back(std::move(node));
+        target->branches[row] = std::move(node);
     }
 }
 
@@ -96,7 +97,7 @@ bool TreeModel::setIcon(const QString &id, const QString &icon)
     const QModelIndex index = findById(id);
     if (!index.isValid())
         return false;
-    nodeFor(index)->data.icon = icon;
+    static_cast<Node *>(index.internalPointer())->rows[index.row()].icon = icon;
     emit dataChanged(index, index, { ItemRoles::IconName });
     return true;
 }
@@ -109,10 +110,12 @@ bool TreeModel::setIcon(const QString &id, const QString &icon)
 ///
 QModelIndex TreeModel::findIn(const Node *parent, const QString &id) const
 {
-    for (const auto &child : parent->children) {
-        if (child->data.id == id)
-            return createIndex(child->row, 0, child.get());
-        const QModelIndex found = findIn(child.get(), id);
+    for (int row = 0; row < parent->rows.size(); ++row) {
+        if (parent->rows.at(row).id == id)
+            return createIndex(row, 0, parent);
+        if (parent->branches.empty() || !parent->branches[row])
+            continue;
+        const QModelIndex found = findIn(parent->branches[row].get(), id);
         if (found.isValid())
             return found;
     }
@@ -130,8 +133,7 @@ QModelIndex TreeModel::index(int row, int column, const QModelIndex &parent) con
 {
     if (!hasIndex(row, column, parent))
         return {};
-    Node *parentNode = nodeFor(parent);
-    return createIndex(row, column, parentNode->children.at(row).get());
+    return createIndex(row, column, nodeFor(parent));
 }
 
 ///
@@ -143,10 +145,10 @@ QModelIndex TreeModel::parent(const QModelIndex &child) const
 {
     if (!child.isValid())
         return {};
-    Node *parentNode = nodeFor(child)->parent;
-    if (!parentNode || parentNode == _root.get())
+    const auto *parentNode = static_cast<const Node *>(child.internalPointer());
+    if (parentNode == _root.get())
         return {};
-    return createIndex(parentNode->row, 0, parentNode);
+    return createIndex(parentNode->row, 0, parentNode->parent);
 }
 
 ///
@@ -158,7 +160,8 @@ int TreeModel::rowCount(const QModelIndex &parent) const
 {
     if (parent.column() > 0)
         return 0;
-    return static_cast<int>(nodeFor(parent)->children.size());
+    const Node *node = nodeFor(parent);
+    return node ? static_cast<int>(node->rows.size()) : 0;
 }
 
 ///
@@ -182,7 +185,7 @@ QVariant TreeModel::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid())
         return {};
-    const TreeNode &node = nodeFor(index)->data;
+    const TreeNode &node = static_cast<const Node *>(index.internalPointer())->rows.at(index.row());
 
     if (role == ItemRoles::SeparatorAbove)
         return node.separatorAbove;
@@ -217,11 +220,14 @@ QVariant TreeModel::data(const QModelIndex &index, int role) const
 }
 
 ///
-/// \brief Resolves an index to its storage node.
+/// \brief Resolves the child list of an index.
 /// \param index Index to resolve; invalid means the hidden root.
-/// \return Storage node.
+/// \return Null for a leaf.
 ///
 TreeModel::Node *TreeModel::nodeFor(const QModelIndex &index) const
 {
-    return index.isValid() ? static_cast<Node *>(index.internalPointer()) : _root.get();
+    if (!index.isValid())
+        return _root.get();
+    const auto *parent = static_cast<const Node *>(index.internalPointer());
+    return parent->branches.empty() ? nullptr : parent->branches[index.row()].get();
 }
