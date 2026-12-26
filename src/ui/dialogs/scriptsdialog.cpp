@@ -8,6 +8,7 @@
 
 #include "scriptsdialog.h"
 #include "scripthighlighter.h"
+#include "itemdelegate.h"
 #include "ui_scriptsdialog.h"
 #include "server/servercontroller.h"
 #include "server/methodscenario.h"
@@ -38,6 +39,8 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, 
 {
     ui->setupUi(this);
     ui->splitter->setSizes({ 200, 660 });
+    ui->scripts->setItemDelegate(new ItemDelegate(ui->scripts));
+    updateListFont();
     const QKeySequence resetKey(Qt::CTRL | Qt::Key_0);
     ui->resetZoomButton->setMinimumWidth(ui->resetZoomButton->sizeHint().width());
     auto *resetShortcut = new QShortcut(resetKey, this);
@@ -353,6 +356,16 @@ void ScriptsDialog::showFeedback(const QString &message)
 }
 
 ///
+/// \brief Matches the name field even on platforms with a smaller default list font.
+///
+void ScriptsDialog::updateListFont()
+{
+    QFont listFont = ui->nameEdit->font();
+    listFont.setPointSizeF(ui->nameEdit->fontInfo().pointSizeF());
+    ui->scripts->setFont(listFont);
+}
+
+///
 /// \brief Matches the UI's lowercase height when the platform's fixed font runs small.
 ///
 void ScriptsDialog::updateEditorFont()
@@ -375,8 +388,10 @@ void ScriptsDialog::updateEditorFont()
 void ScriptsDialog::changeEvent(QEvent *event)
 {
     AppBaseDialog::changeEvent(event);
-    if (event->type() == QEvent::FontChange)
+    if (event->type() == QEvent::FontChange) {
+        updateListFont();
         updateEditorFont();
+    }
 }
 
 ///

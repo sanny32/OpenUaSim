@@ -39,6 +39,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void updateListFont();
     void updateEditorFont();
     void resetZoom();
     void select(int row);

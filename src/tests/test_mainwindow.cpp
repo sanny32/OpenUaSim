@@ -19,6 +19,7 @@
 #include <QApplication>
 #include <QFontDatabase>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
@@ -237,6 +238,10 @@ private slots:
         ScriptsDialog dialog(controller, {});
         child<QPushButton>(dialog, "addButton")->click();
         auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+        auto *list = child<QListWidget>(dialog, "scripts");
+        auto *name = child<QLineEdit>(dialog, "nameEdit");
+        QCOMPARE(list->fontInfo().pixelSize(), name->fontInfo().pixelSize());
+        QVERIFY(list->sizeHintForRow(0) >= list->fontMetrics().height());
         const auto fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
         QVERIFY(source->fontInfo().pixelSize() >= QFontInfo(fixed).pixelSize());
         QVERIFY(source->fontInfo().pixelSize() >= dialog.fontInfo().pixelSize());
@@ -244,6 +249,9 @@ private slots:
         QFont larger = dialog.font();
         larger.setPixelSize(source->fontInfo().pixelSize() + 6);
         dialog.setFont(larger);
+        QCOMPARE(list->fontInfo().pixelSize(), name->fontInfo().pixelSize());
+        scrollEditor(source, 120, 0, Qt::ControlModifier);
+        QCOMPARE(list->fontInfo().pixelSize(), name->fontInfo().pixelSize());
         QVERIFY(source->fontInfo().pixelSize() >= larger.pixelSize());
         QVERIFY(source->fontMetrics().xHeight() + 1 >= dialog.fontMetrics().xHeight());
 
