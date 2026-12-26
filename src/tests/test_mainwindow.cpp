@@ -167,7 +167,13 @@ private slots:
         QVERIFY(!window.findChild<ScriptsDialog *>());
         QTRY_VERIFY(window.findChild<ScriptsDialog *>());
         auto *dialog = window.findChild<ScriptsDialog *>();
+        QVERIFY(!dialog->windowTitle().isEmpty());
+#ifdef Q_OS_MAC
+        QCOMPARE(dialog->windowModality(), Qt::ApplicationModal);
+        QVERIFY(dialog->windowType() != Qt::Sheet);
+#else
         QCOMPARE(dialog->windowModality(), Qt::WindowModal);
+#endif
         QVERIFY(QTest::qWaitForWindowExposed(dialog));
         QTRY_VERIFY(probe.painted);
         auto *add = child<QPushButton>(*dialog, "addButton");

@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include "appbasedialog.h"
 #include "data/methodinfo.h"
 #include "data/scriptdefinition.h"
 
@@ -18,7 +18,7 @@ namespace Ui {
 class ScriptsDialog;
 }
 
-class ScriptsDialog : public QDialog
+class ScriptsDialog : public AppBaseDialog
 {
     Q_OBJECT
 

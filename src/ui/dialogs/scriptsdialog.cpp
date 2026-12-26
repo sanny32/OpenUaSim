@@ -31,7 +31,7 @@
 ///
 ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, MethodInfo> &methods,
                              QWidget *parent)
-    : QDialog(parent)
+    : AppBaseDialog(parent)
     , _controller(controller)
     , ui(new Ui::ScriptsDialog)
     , _scripts(controller.project().scripts)
@@ -374,7 +374,7 @@ void ScriptsDialog::updateEditorFont()
 ///
 void ScriptsDialog::changeEvent(QEvent *event)
 {
-    QDialog::changeEvent(event);
+    AppBaseDialog::changeEvent(event);
     if (event->type() == QEvent::FontChange)
         updateEditorFont();
 }
@@ -385,13 +385,13 @@ void ScriptsDialog::changeEvent(QEvent *event)
 bool ScriptsDialog::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() != QEvent::Wheel || watched != ui->sourceEdit->viewport())
-        return QDialog::eventFilter(watched, event);
+        return AppBaseDialog::eventFilter(watched, event);
 
     auto *wheel = static_cast<QWheelEvent *>(event);
     // Qt maps ControlModifier to Command on macOS.
     if (wheel->modifiers() != Qt::ControlModifier) {
         _wheelRemainder = 0;
-        return QDialog::eventFilter(watched, event);
+        return AppBaseDialog::eventFilter(watched, event);
     }
     if (wheel->phase() == Qt::ScrollBegin || wheel->phase() == Qt::ScrollEnd)
         _wheelRemainder = 0;
