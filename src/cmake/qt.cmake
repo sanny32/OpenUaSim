@@ -1,4 +1,4 @@
-set(QT_COMMON_COMPONENTS Core Gui Network Widgets Svg)
+set(QT_COMMON_COMPONENTS Core Gui Network Widgets Svg Qml)
 
 find_package(Qt6 6.9 COMPONENTS ${QT_COMMON_COMPONENTS} REQUIRED)
 find_package(Qt6 COMPONENTS LinguistTools REQUIRED)

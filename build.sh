@@ -466,30 +466,30 @@ linux_qt6_packages() {
             packages=(
                 qt6-base-dev qt6-base-dev-tools
                 qt6-tools-dev qt6-tools-dev-tools
-                libqt6svg6-dev
+                libqt6svg6-dev qt6-declarative-dev
             )
             ;;
         rhel)
             packages=(
                 qt6-qtbase-devel
-                qt6-qttools-devel qt6-qtsvg-devel
+                qt6-qttools-devel qt6-qtsvg-devel qt6-qtdeclarative-devel
             )
             ;;
         altlinux)
             packages=(
-                qt6-base-devel qt6-tools-devel qt6-svg-devel
+                qt6-base-devel qt6-tools-devel qt6-svg-devel qt6-declarative-devel
             )
             ;;
         suse)
             packages=(
                 qt6-base-devel
                 qt6-tools-devel qt6-linguist-devel
-                qt6-svg-devel
+                qt6-svg-devel qt6-declarative-devel
             )
             ;;
         arch)
             packages=(
-                qt6-base qt6-tools qt6-svg
+                qt6-base qt6-tools qt6-svg qt6-declarative
             )
             ;;
     esac

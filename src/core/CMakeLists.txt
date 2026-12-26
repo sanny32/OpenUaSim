@@ -124,6 +124,9 @@ add_library(ouasim_core STATIC
     server/variableproperties.cpp
     server/variableproperties.h
 
+    scripting/scriptruntime.cpp
+    scripting/scriptruntime.h
+
     simulation/signalgenerator.cpp
     simulation/signalgenerator.h
     simulation/simulationengine.cpp
@@ -141,7 +144,7 @@ target_include_directories(ouasim_core PUBLIC
 target_link_libraries(ouasim_core PUBLIC
     Qt${QT_VERSION_MAJOR}::Core
 )
-target_link_libraries(ouasim_core PRIVATE Qt${QT_VERSION_MAJOR}::Network)
+target_link_libraries(ouasim_core PRIVATE Qt${QT_VERSION_MAJOR}::Network Qt6::Qml)
 target_precompile_headers(ouasim_core PRIVATE corepch.h)
 
 ouasim_link_quaserver(ouasim_core)
