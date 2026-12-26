@@ -16,6 +16,9 @@ ManifestSupportedOS all
 !define PRODUCT_WEB_SITE  "https://github.com/sanny32/OpenUaSim"
 !define EXE_NAME          "ouasim.exe"
 
+!define PROJECT_ID        "OpenUaSim.Project"
+!define PROJECT_KEY       "Software\Classes\${PROJECT_ID}"
+!define EXTENSION_KEY     "Software\Classes\.ouasim"
 !define REG_APP_KEY       "Software\${PRODUCT_NAME}"
 !define REG_UNINST_KEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenUaSim"
 
@@ -151,8 +154,20 @@ Section "Desktop shortcut" SEC_DESKTOP
     CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\${EXE_NAME}"
 SectionEnd
 
+Section "Associate .ouasim project files" SEC_ASSOC
+    WriteRegStr HKLM "${PROJECT_KEY}" "" "OpenUaSim Project"
+    WriteRegStr HKLM "${PROJECT_KEY}\DefaultIcon" "" '"$INSTDIR\${EXE_NAME}",1'
+    WriteRegStr HKLM "${PROJECT_KEY}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" "%1"'
+    WriteRegStr HKLM "${EXTENSION_KEY}\OpenWithProgids" "${PROJECT_ID}" ""
+    ReadRegStr $0 HKLM "${EXTENSION_KEY}" ""
+    ${If} $0 == ""
+        WriteRegStr HKLM "${EXTENSION_KEY}" "" "${PROJECT_ID}"
+    ${EndIf}
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
+SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+    !insertmacro MUI_DESCRIPTION_TEXT ${SEC_ASSOC} "Open .ouasim projects with ${PRODUCT_NAME}."
     !insertmacro MUI_DESCRIPTION_TEXT ${SEC_APP} "${PRODUCT_NAME} and the Qt runtime it needs."
     !insertmacro MUI_DESCRIPTION_TEXT ${SEC_DESKTOP} "Place a shortcut on the desktop."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
@@ -174,6 +189,14 @@ Section "Uninstall"
     RMDir /r "$INSTDIR\plugins"
     RMDir /r "$INSTDIR"
 
+    ReadRegStr $0 HKLM "${EXTENSION_KEY}" ""
+    ${If} $0 == "${PROJECT_ID}"
+        DeleteRegValue HKLM "${EXTENSION_KEY}" ""
+    ${EndIf}
+    DeleteRegValue HKLM "${EXTENSION_KEY}\OpenWithProgids" "${PROJECT_ID}"
+    DeleteRegKey /ifempty HKLM "${EXTENSION_KEY}\OpenWithProgids"
+    DeleteRegKey /ifempty HKLM "${EXTENSION_KEY}"
+    DeleteRegKey HKLM "${PROJECT_KEY}"
     DeleteRegKey HKLM "${REG_UNINST_KEY}"
     DeleteRegKey HKLM "${REG_APP_KEY}"
 

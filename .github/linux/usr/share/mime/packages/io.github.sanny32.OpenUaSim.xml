@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ouasim-project">
+    <comment>OpenUaSim project</comment>
+    <comment xml:lang="ru">Проект OpenUaSim</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.ouasim"/>
+    <icon name="application-x-ouasim-project"/>
+  </mime-type>
+</mime-info>

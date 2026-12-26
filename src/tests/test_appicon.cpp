@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 OpenUaSim contributors
 // SPDX-License-Identifier: MIT
 
+#include <QFileOpenEvent>
 #include <QIcon>
 #include <QImage>
 #include <QtTest>
@@ -35,6 +36,8 @@ class TestAppIcon : public QObject
     Q_OBJECT
 
 private slots:
+    void smallProjectIcon();
+    void fileOpenEvents();
     void windowIcon_data();
     void windowIcon();
     void smallIconKeepsOriginalArtwork();
@@ -44,6 +47,45 @@ private slots:
     void nativeWindowIconSizes();
     void executableIcon();
 };
+
+///
+/// \brief The smallest document icon uses a blue outline and wheel on white paper.
+///
+void TestAppIcon::smallProjectIcon()
+{
+    const QImage small(QStringLiteral(OUASIM_SOURCE_DIR "/.github/linux/usr/share/icons/hicolor/"
+                                     "16x16/mimetypes/application-x-ouasim-project.png"));
+    QCOMPARE(small.size(), QSize(16, 16));
+    QCOMPARE(small.pixelColor(1, 8), QColor(QStringLiteral("#4267a4")));
+    QCOMPARE(small.pixelColor(3, 3), QColor(Qt::white));
+    QCOMPARE(small.pixelColor(8, 10), QColor(Qt::white));
+    QVERIFY(small.pixelColor(8, 5).blue() - small.pixelColor(8, 5).red() > 120);
+
+    const QIcon windows(QStringLiteral(OUASIM_SOURCE_DIR "/src/app/res/windows/project.ico"));
+    for (int size : {16, 24, 32, 48, 64, 128, 256})
+        QVERIFY(windows.availableSizes().contains(QSize(size, size)));
+    const QImage frame = windows.pixmap(QSize(16, 16), 1.0).toImage();
+    QCOMPARE(frame.convertToFormat(QImage::Format_ARGB32_Premultiplied),
+             small.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+}
+
+///
+/// \brief Finder may send a document before or after the main window is ready.
+///
+void TestAppIcon::fileOpenEvents()
+{
+    auto *app = qobject_cast<Application *>(qApp);
+    QVERIFY(app);
+    QSignalSpy requests(app, &Application::projectRequested);
+    QFileOpenEvent first(QStringLiteral("Линия 1.ouasim"));
+    QVERIFY(QCoreApplication::sendEvent(app, &first));
+    QVERIFY(requests.isEmpty());
+    QCOMPARE(app->takeStartupProject(), QFileInfo(first.file()).absoluteFilePath());
+    QFileOpenEvent next(QStringLiteral("other.ouasim"));
+    QVERIFY(QCoreApplication::sendEvent(app, &next));
+    QCOMPARE(requests.size(), 1);
+    QCOMPARE(requests.first().first().toString(), QFileInfo(next.file()).absoluteFilePath());
+}
 
 ///
 /// \brief Covers shell icon sizes and high-DPI variants without raster upscaling.
@@ -184,6 +226,7 @@ void TestAppIcon::executableIcon()
     const HMODULE module = LoadLibraryExW(reinterpret_cast<LPCWSTR>(path.utf16()), nullptr,
                                          LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     QVERIFY(module);
+    QVERIFY(FindResourceW(module, MAKEINTRESOURCEW(2), MAKEINTRESOURCEW(14)));
     const HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(1), MAKEINTRESOURCEW(14));
     QByteArray group;
     if (resource) {

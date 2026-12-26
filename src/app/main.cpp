@@ -16,6 +16,8 @@ int main(int argc, char *argv[])
 
     MainWindow window(&app.theme());
     window.show();
+    QObject::connect(&app, &Application::projectRequested, &window, &MainWindow::requestProject);
+    window.requestProject(app.takeStartupProject());
     window.loadStartupProject();
 
     return app.exec();

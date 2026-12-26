@@ -33,6 +33,20 @@ public:
     ///
     AppTheme &theme();
 
+    ///
+    /// \brief Hands off the initial document and enables subsequent file requests.
+    /// \return Absolute path requested before the window was ready, or an empty string.
+    ///
+    QString takeStartupProject();
+
+signals:
+    void projectRequested(const QString &fileName);
+
+protected:
+    bool event(QEvent *event) override;
+
 private:
+    QString _startupProject;
+    bool _ready = false;
     AppTheme _theme;
 };

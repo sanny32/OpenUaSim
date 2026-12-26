@@ -3,6 +3,10 @@ function(ouasim_configure_target_macos target_name)
     set(MACOSX_COMPOSER_ICON "${CMAKE_CURRENT_SOURCE_DIR}/res/macos/${MACOSX_BUNDLE_ICON_FILE}.icon")
     set(MACOSX_ICON_OUTPUT_DIR "$<TARGET_BUNDLE_CONTENT_DIR:${target_name}>/Resources")
 
+    set(project_icon "${CMAKE_CURRENT_SOURCE_DIR}/res/macos/project.icns")
+    set_source_files_properties("${project_icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(${target_name} PRIVATE "${project_icon}")
+
     find_program(ACTOOL_EXECUTABLE actool REQUIRED)
 
     # POST_BUILD rather than a separate target, so building only the app target still ships Assets.car and the .icns.

@@ -59,9 +59,15 @@ public:
     ~MainWindow() override;
 
     ///
-    /// \brief Restores the last project in the background after the window is shown.
+    /// \brief Loads the requested or last project in the background after the window is shown.
     ///
     void loadStartupProject();
+
+    ///
+    /// \brief Opens a shell request once the document is available and idle.
+    /// \param fileName Project path, or empty when launched without a document.
+    ///
+    void requestProject(const QString &fileName);
 
     ///
     /// \brief Shows a server state on every page.
@@ -134,6 +140,8 @@ protected:
 
 private:
     class Startup;
+    QString _pendingProject;
+    bool openPendingProject();
     Startup *_startup = nullptr;
     bool _busy = false;
     void setProgress(const QString &text, bool cancellable);

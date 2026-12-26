@@ -19,6 +19,8 @@ URL:            https://github.com/sanny32/OpenUaSim
 ExclusiveArch:  x86_64
 
 Requires:       hicolor-icon-theme
+Requires:       shared-mime-info
+Requires:       desktop-file-utils
 Requires:       ca-certificates
 
 Requires:       libxcb-cursor.so.0()(64bit)
@@ -43,5 +45,7 @@ cp -a %{_stagedir}/. %{buildroot}/
 %{_datadir}/applications/io.github.sanny32.OpenUaSim.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.sanny32.OpenUaSim.svg
 %{_datadir}/metainfo/io.github.sanny32.OpenUaSim.metainfo.xml
+%{_datadir}/mime/packages/io.github.sanny32.OpenUaSim.xml
+%{_datadir}/icons/hicolor/*x*/mimetypes/application-x-ouasim-project.png
 
 %changelog

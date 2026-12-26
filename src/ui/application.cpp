@@ -6,6 +6,10 @@
 /// \brief Implements the application class.
 ///
 
+#include <utility>
+
+#include <QFileInfo>
+#include <QFileOpenEvent>
 #include <QIcon>
 
 #include "applanguage.h"
@@ -20,6 +24,10 @@
 Application::Application(int &argc, char **argv)
     : QApplication(argc, argv)
 {
+    const QStringList args = arguments();
+    if (args.size() == 2 && !args.last().startsWith(QLatin1Char('-')) && !args.last().isEmpty())
+        _startupProject = QFileInfo(args.last()).absoluteFilePath();
+
     setOrganizationName(QStringLiteral(APP_ORGANIZATION_NAME));
     setApplicationName(QStringLiteral(APP_NAME));
     setApplicationVersion(QStringLiteral(APP_VERSION));
@@ -43,4 +51,35 @@ Application::Application(int &argc, char **argv)
 AppTheme &Application::theme()
 {
     return _theme;
+}
+
+///
+/// \brief Hands off the initial document and enables subsequent file requests.
+/// \return Absolute path requested before the window was ready, or an empty string.
+///
+QString Application::takeStartupProject()
+{
+    _ready = true;
+    return std::exchange(_startupProject, QString());
+}
+
+///
+/// \brief Routes local documents from Finder even during application startup.
+/// \param event Event delivered to the application.
+/// \return True when the event was handled.
+///
+bool Application::event(QEvent *event)
+{
+    if (event->type() != QEvent::FileOpen)
+        return QApplication::event(event);
+
+    const QString path = static_cast<QFileOpenEvent *>(event)->file();
+    if (path.isEmpty())
+        return false;
+    const QString fileName = QFileInfo(path).absoluteFilePath();
+    if (_ready)
+        emit projectRequested(fileName);
+    else
+        _startupProject = fileName;
+    return true;
 }

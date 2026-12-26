@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include <QActionGroup>
 #include <QApplication>
@@ -80,12 +81,16 @@ public:
     ServerController controller;
     ProjectDocument document{ &controller };
     std::optional<ServerSnapshot> snapshot;
+    QString fileName;
+    QString error;
 
     ///
     /// \brief Give the worker exclusive access until the first snapshot is complete.
+    /// \param path Explicit project path, or empty to restore the previous session.
     ///
-    void load()
+    void load(const QString &path)
     {
+        fileName = path;
         controller.addressSpace().setIconImages(&AppIcons::imagePng);
         controller.transferToThread(this);
         document.moveToThread(this);
@@ -98,7 +103,10 @@ private:
     ///
     void run() override
     {
-        document.openLast();
+        if (fileName.isEmpty())
+            document.openLast();
+        else if (!document.open(fileName, &error))
+            document.newProject();
         controller.ensureServerCertificate();
         snapshot = controller.snapshot();
         document.moveToThread(thread());
@@ -190,7 +198,7 @@ MainWindow::~MainWindow()
 }
 
 ///
-/// \brief Restores the last project in the background after the window is shown.
+/// \brief Loads the requested or last project in the background after the window is shown.
 ///
 void MainWindow::loadStartupProject()
 {
@@ -198,6 +206,39 @@ void MainWindow::loadStartupProject()
         return;
     setProgress(tr("Loading project…"), false);
     QTimer::singleShot(0, this, &MainWindow::beginStartup);
+}
+
+///
+/// \brief Opens a shell request once the document is available and idle.
+/// \param fileName Project path, or empty when launched without a document.
+///
+void MainWindow::requestProject(const QString &fileName)
+{
+    if (fileName.isEmpty())
+        return;
+    _pendingProject = fileName;
+    if (_document && !_busy)
+        QTimer::singleShot(0, this, &MainWindow::openPendingProject);
+}
+
+///
+/// \brief Resolves unsaved changes before replacing the active document.
+/// \return True when the requested file became the active document.
+///
+bool MainWindow::openPendingProject()
+{
+    if (_busy || _pendingProject.isEmpty() || !_document)
+        return false;
+    if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+        connect(dialog, &QDialog::finished, this, &MainWindow::openPendingProject,
+                Qt::ConnectionType(Qt::SingleShotConnection | Qt::QueuedConnection));
+        return false;
+    }
+    const QString path = std::exchange(_pendingProject, QString());
+    if (!confirmDiscardChanges() || !openProjectFile(path))
+        return false;
+    RecentDirectories::remember(RecentDirectories::Purpose::Project, path);
+    return true;
 }
 
 ///
@@ -209,6 +250,8 @@ void MainWindow::setProgress(const QString &text, bool cancellable)
     ui->menuBar->setEnabled(!_busy);
     ui->centralWidget->setEnabled(!_busy);
     _statusWidget->setProgress(text, cancellable);
+    if (_document && !_busy && !_pendingProject.isEmpty())
+        QTimer::singleShot(0, this, &MainWindow::openPendingProject);
 }
 
 ///
@@ -218,7 +261,7 @@ void MainWindow::beginStartup()
 {
     _startup = new Startup(this);
     connect(_startup, &QThread::finished, this, &MainWindow::finishStartup, Qt::QueuedConnection);
-    _startup->load();
+    _startup->load(std::exchange(_pendingProject, QString()));
 }
 
 ///
@@ -229,8 +272,17 @@ void MainWindow::finishStartup()
     _startup->wait();
     setController(&_startup->controller);
     _startup->snapshot.reset();
-    setDocument(&_startup->document);
     setProgress({}, false);
+    setDocument(&_startup->document);
+    if (!_pendingProject.isEmpty()) {
+        if (!openPendingProject())
+            return;
+    } else if (!_startup->error.isEmpty()) {
+        showError(tr("Project not opened"), _startup->error);
+        return;
+    } else if (!_startup->fileName.isEmpty()) {
+        RecentDirectories::remember(RecentDirectories::Purpose::Project, _startup->fileName);
+    }
     ServerLaunch::restore(*_controller);
 }
 

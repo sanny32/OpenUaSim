@@ -121,6 +121,7 @@ endfunction()
 function(ouasim_add_app_icon_test)
     ouasim_add_ui_test(ouasim_tests_app_icon test_appicon.cpp)
     target_compile_definitions(ouasim_tests_app_icon PRIVATE
+        OUASIM_SOURCE_DIR="${PROJECT_SOURCE_DIR}/.."
         OUASIM_MAC_ICON_PATH="${PROJECT_SOURCE_DIR}/app/res/macos/ouasim.icon/Assets/ouasim-mac.png")
     if(WIN32)
         add_dependencies(ouasim_tests_app_icon ${PROJECT_NAME})

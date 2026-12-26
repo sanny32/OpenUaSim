@@ -15,6 +15,7 @@
       <li>Import NodeSet2 models and configure secure endpoints.</li>
     </ul>
   </description>
+  <provides><mediatype>application/x-ouasim-project</mediatype></provides>
   <categories><category>Utility</category><category>Engineering</category></categories>
   <url type="homepage">https://github.com/sanny32/OpenUaSim</url>
   <url type="bugtracker">https://github.com/sanny32/OpenUaSim/issues</url>

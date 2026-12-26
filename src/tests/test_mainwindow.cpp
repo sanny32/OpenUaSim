@@ -96,6 +96,9 @@ class TestMainWindow : public QObject
 
 private slots:
     void startupRestoresProject();
+    void shellProjectOverridesLast();
+    void missingShellProject();
+    void cancelShellProject();
     void startupFallsBackToDefault();
     void closeDuringStartup();
     void importWhileRunning();
@@ -1271,6 +1274,76 @@ void TestMainWindow::pagesKeepSidePaneWidths()
 
     window.resize(1333, 842);
     QTRY_COMPARE(splitter->sizes(), initial);
+}
+
+///
+/// \brief A shell request takes precedence over session restoration and can be followed by another.
+///
+void TestMainWindow::shellProjectOverridesLast()
+{
+    QTemporaryDir directory;
+    const QString last = directory.filePath(QStringLiteral("last.ouasim"));
+    const QString selected = directory.filePath(QStringLiteral("Линия 1.ouasim"));
+    QVERIFY(ProjectFile::save(TestProject::create(), last));
+    QVERIFY(ProjectFile::save(TestProject::create(), selected));
+    SettingsStore().setValue(QStringLiteral("project/lastFile"), last);
+    ServerLaunch::remember(false);
+    MainWindow window;
+    window.requestProject(selected);
+    window.loadStartupProject();
+    QTRY_VERIFY_WITH_TIMEOUT(window.modelActions(), 15000);
+    QVERIFY(window.windowTitle().contains(QStringLiteral("Линия 1.ouasim")));
+    QCOMPARE(SettingsStore().value(QStringLiteral("project/lastFile")).toString(), selected);
+    window.requestProject(last);
+    QTRY_VERIFY(window.windowTitle().contains(QStringLiteral("last.ouasim")));
+}
+
+///
+/// \brief A failed explicit launch reports the error and keeps the fallback server stopped.
+///
+void TestMainWindow::missingShellProject()
+{
+    QTemporaryDir directory;
+    ServerLaunch::setRestoreEnabled(true);
+    ServerLaunch::remember(true);
+    MainWindow window;
+    window.requestProject(directory.filePath(QStringLiteral("missing.ouasim")));
+    window.loadStartupProject();
+    QTRY_VERIFY_WITH_TIMEOUT(window.modelActions(), 15000);
+    QVERIFY(window.windowTitle().contains(QStringLiteral("Untitled")));
+    QVERIFY(child<QAction>(window, "actionStartServer")->isEnabled());
+    auto *box = window.findChild<MessageDialog *>();
+    QVERIFY(box);
+    QVERIFY(messageText(box).startsWith(QStringLiteral("Cannot open")));
+    box->close();
+    ServerLaunch::remember(false);
+}
+
+///
+/// \brief Cancelling an external open preserves edits to the current project.
+///
+void TestMainWindow::cancelShellProject()
+{
+    QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("other.ouasim"));
+    QVERIFY(ProjectFile::save(TestProject::create(), path));
+    ServerController controller;
+    ProjectDocument document(&controller);
+    document.newProject();
+    MainWindow window;
+    window.setController(&controller);
+    window.setDocument(&document);
+    QVERIFY(controller.removeNode(QStringLiteral("ns=1;s=Pump_01")));
+    window.requestProject(path);
+    bool cancelled = false;
+    QTimer::singleShot(0, &window, [&] {
+        auto *dialog = window.findChild<MessageDialog *>();
+        if (dialog)
+            cancelled = dialog->close();
+    });
+    QTRY_VERIFY(cancelled);
+    QVERIFY(document.isModified());
+    QVERIFY(document.fileName().isEmpty());
 }
 
 ///
