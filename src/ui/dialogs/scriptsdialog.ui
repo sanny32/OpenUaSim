@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ScriptsDialog</class>
+ <widget class="QDialog" name="ScriptsDialog">
+  <property name="windowTitle"><string>Scripts</string></property>
+  <property name="geometry"><rect><x>0</x><y>0</y><width>880</width><height>580</height></rect></property>
+  <layout class="QVBoxLayout" name="layout">
+   <item><layout class="QHBoxLayout" name="commands">
+    <item><widget class="QPushButton" name="addButton"><property name="text"><string>New</string></property></widget></item>
+    <item><widget class="QPushButton" name="duplicateButton"><property name="text"><string>Duplicate</string></property></widget></item>
+    <item><widget class="QPushButton" name="removeButton"><property name="text"><string>Delete</string></property></widget></item>
+    <item><widget class="QPushButton" name="importButton"><property name="text"><string>Import JS...</string></property></widget></item>
+    <item><widget class="QPushButton" name="exportButton"><property name="text"><string>Export JS...</string></property></widget></item>
+   </layout></item>
+   <item><widget class="QSplitter" name="splitter">
+    <property name="orientation"><enum>Qt::Horizontal</enum></property>
+    <widget class="QListWidget" name="scripts"/>
+    <widget class="QWidget" name="editor">
+     <layout class="QVBoxLayout" name="editorLayout">
+      <item><layout class="QHBoxLayout" name="identity">
+       <item><widget class="QLineEdit" name="nameEdit"><property name="placeholderText"><string>Script name</string></property></widget></item>
+       <item><widget class="QCheckBox" name="enabledCheck"><property name="text"><string>Enabled</string></property></widget></item>
+      </layout></item>
+      <item><widget class="QLineEdit" name="descriptionEdit"><property name="placeholderText"><string>Description</string></property></widget></item>
+      <item><layout class="QHBoxLayout" name="binding">
+       <item><widget class="QComboBox" name="triggerBox"/></item>
+       <item><widget class="QSpinBox" name="intervalSpin"><property name="suffix"><string> ms</string></property><property name="minimum"><number>1</number></property><property name="maximum"><number>2147483647</number></property></widget></item>
+       <item><widget class="QComboBox" name="nodeBox"><property name="editable"><bool>true</bool></property><property name="sizeAdjustPolicy"><enum>QComboBox::AdjustToMinimumContentsLengthWithIcon</enum></property><property name="minimumContentsLength"><number>20</number></property></widget></item>
+      </layout></item>
+      <item><widget class="QPlainTextEdit" name="sourceEdit">
+       <property name="lineWrapMode"><enum>QPlainTextEdit::NoWrap</enum></property>
+       <property name="placeholderText"><string>Enter a JavaScript function body</string></property>
+      </widget></item>
+      <item><layout class="QHBoxLayout" name="actions">
+       <item><widget class="QComboBox" name="variables"><property name="sizeAdjustPolicy"><enum>QComboBox::AdjustToMinimumContentsLengthWithIcon</enum></property><property name="minimumContentsLength"><number>20</number></property></widget></item>
+       <item><widget class="QPushButton" name="insertButton"><property name="text"><string>Insert read</string></property></widget></item>
+       <item><widget class="QPushButton" name="checkButton"><property name="text"><string>Check syntax</string></property></widget></item>
+       <item><widget class="QPushButton" name="runButton"><property name="text"><string>Run</string></property></widget></item>
+      </layout></item>
+     </layout>
+    </widget>
+   </widget></item>
+   <item><widget class="QLabel" name="feedback"><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget></item>
+   <item><widget class="QCheckBox" name="trustCheck"><property name="text"><string>I trust all scripts in this project. Allow execution for this session.</string></property></widget></item>
+   <item><widget class="QDialogButtonBox" name="buttons"><property name="standardButtons"><set>QDialogButtonBox::Apply|QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property></widget></item>
+  </layout>
+ </widget>
+</ui>

@@ -42,6 +42,7 @@
 #include "recentdirectories.h"
 #include "server/servercontroller.h"
 #include "server/serverlaunch.h"
+#include "scriptsdialog.h"
 #include "serversettingsdialog.h"
 #include "settingsstore.h"
 #include "subscriptionsdialog.h"
@@ -337,6 +338,7 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionCopyNode, &QAction::triggered, this, &MainWindow::copyNode);
     connect(ui->actionPasteNode, &QAction::triggered, this, &MainWindow::pasteNode);
     connect(ui->actionDeleteNode, &QAction::triggered, this, &MainWindow::confirmDeleteNode);
+    connect(ui->actionScripts, &QAction::triggered, this, &MainWindow::showScriptsDialog);
     connect(ui->actionServerSettings, &QAction::triggered, this, &MainWindow::showServerSettingsDialog);
     connect(ui->actionUserAccounts, &QAction::triggered, this, &MainWindow::showUsersDialog);
     _certificateActions = new CertificateActions(*controller, ui->certificatesPage, this);
@@ -1328,6 +1330,16 @@ void MainWindow::showNewVersion(const QString &version, const QString &url)
 void MainWindow::showOpcUaInfo()
 {
     auto *dialog = new OpcUaInfoDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
+}
+
+///
+/// \brief Opens the script editor for the active server session.
+///
+void MainWindow::showScriptsDialog()
+{
+    auto *dialog = new ScriptsDialog(*_controller, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
 }

@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #include <QAction>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
+#include "scriptsdialog.h"
+#include <QCompleter>
 #include <QFile>
 #include <QCheckBox>
 #include <QComboBox>
@@ -95,6 +99,48 @@ class TestMainWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void editsScriptsWithoutImplicitTrust()
+    {
+        ServerController controller;
+        controller.setProject(TestProject::create());
+        MainWindow window;
+        window.setController(&controller);
+        child<QAction>(window, "actionScripts")->trigger();
+        auto *dialog = window.findChild<ScriptsDialog *>();
+        QVERIFY(dialog);
+        auto *apply = child<QDialogButtonBox>(*dialog, "buttons")->button(QDialogButtonBox::Apply);
+        child<QPushButton>(*dialog, "addButton")->click();
+        child<QCheckBox>(*dialog, "enabledCheck")->setChecked(true);
+        auto *source = child<QPlainTextEdit>(*dialog, "sourceEdit");
+        auto *completion = dialog->findChild<QCompleter *>();
+        QVERIFY(completion);
+        completion->setCompletionPrefix("ua.w");
+        QCOMPARE(completion->currentCompletion(), QStringLiteral("ua.write()"));
+        child<QPushButton>(*dialog, "insertButton")->click();
+        QVERIFY(source->toPlainText().startsWith("ua.read("));
+        source->setPlainText("const = ;");
+        apply->click();
+        QVERIFY(controller.project().scripts.isEmpty());
+        source->setPlainText("log.info('ok')");
+        apply->click();
+        QCOMPARE(controller.project().scripts.size(), 1);
+        QVERIFY(!controller.scriptsAllowed());
+        child<QCheckBox>(*dialog, "trustCheck")->setChecked(true);
+        apply->click();
+        QVERIFY(controller.scriptsAllowed());
+        child<QPushButton>(*dialog, "duplicateButton")->click();
+        apply->click();
+        const auto scripts = controller.project().scripts;
+        QCOMPARE(scripts.size(), 2);
+        QVERIFY(scripts.first().id != scripts.last().id);
+        QCOMPARE(scripts.first().source, scripts.last().source);
+        QVERIFY(!scripts.last().enabled);
+        QVERIFY(!controller.scriptsAllowed());
+        child<QPushButton>(*dialog, "removeButton")->click();
+        dialog->reject();
+        QCOMPARE(controller.project().scripts.size(), 2);
+    }
+
     void startupRestoresProject();
     void shellProjectOverridesLast();
     void missingShellProject();

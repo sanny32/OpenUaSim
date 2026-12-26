@@ -190,6 +190,7 @@ private:
     void copyNodeTo(const QString &nodeId, const QString &parentId);
     void showRenameDialog();
     void renamePendingNode(const QString &browseName);
+    void showScriptsDialog();
     void showServerSettingsDialog();
     void applyServerSettingsFromDialog();
     void showAlarmDialog(const VariableInfo &variable);

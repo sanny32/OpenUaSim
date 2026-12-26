@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 OpenUaSim contributors
+// SPDX-License-Identifier: MIT
+
+///
+/// \file scriptsdialog.h
+/// \brief Edits project scripts independently of session permission.
+///
+
+#pragma once
+
+#include "appbasedialog.h"
+#include "data/scriptdefinition.h"
+
+class ServerController;
+class QCompleter;
+namespace Ui {
+class ScriptsDialog;
+}
+
+class ScriptsDialog : public AppBaseDialog
+{
+    Q_OBJECT
+
+public:
+    ///
+    /// \brief Edits a private copy until the user applies changes.
+    ///
+    explicit ScriptsDialog(ServerController &controller, QWidget *parent = nullptr);
+
+    ///
+    /// \brief Releases the generated form.
+    ///
+    ~ScriptsDialog() override;
+
+private:
+    void select(int row);
+    void updateDraft();
+    void refresh();
+    void add();
+    void duplicate();
+    void remove();
+    void append(ScriptDefinition script);
+    void importFile();
+    void exportFile();
+    void insertRead();
+    void complete();
+    void insertCompletion(const QString &text);
+    void check();
+    void run();
+    bool apply();
+    void finish();
+    void modified();
+
+    ServerController &_controller;
+    Ui::ScriptsDialog *ui;
+    QList<ScriptDefinition> _scripts;
+    QCompleter *_completion;
+    bool _loading = false;
+    bool _dirty = false;
+};

@@ -7,6 +7,7 @@ set(UI_FILES
     dialogs/methodsourcedialog.ui
     dialogs/messagedialog.ui
     dialogs/addnodedialog.ui
+    dialogs/scriptsdialog.ui
     dialogs/serversettingsdialog.ui
     dialogs/subscriptionsdialog.ui
     dialogs/usersdialog.ui
@@ -61,6 +62,8 @@ add_library(ouasim_ui STATIC
     dialogs/messagedialog.h
     dialogs/addnodedialog.cpp
     dialogs/addnodedialog.h
+    dialogs/scriptsdialog.cpp
+    dialogs/scriptsdialog.h
     dialogs/serversettingsdialog.cpp
     dialogs/serversettingsdialog.h
     dialogs/subscriptionsdialog.cpp

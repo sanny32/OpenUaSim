@@ -1,0 +1,366 @@
+// SPDX-FileCopyrightText: 2026 OpenUaSim contributors
+// SPDX-License-Identifier: MIT
+
+///
+/// \file scriptsdialog.cpp
+/// \brief Project script editing, UTF-8 interchange and explicit session permission.
+///
+
+#include "scriptsdialog.h"
+#include "ui_scriptsdialog.h"
+#include "server/servercontroller.h"
+#include "server/methodscenario.h"
+#include "scripting/scriptruntime.h"
+#include <QFileDialog>
+#include <QFontDatabase>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QScopedValueRollback>
+#include <QSignalBlocker>
+#include <QCompleter>
+#include <QRegularExpression>
+#include <QShortcut>
+#include <QSyntaxHighlighter>
+
+namespace {
+
+class ScriptHighlighter final : public QSyntaxHighlighter
+{
+public:
+    using QSyntaxHighlighter::QSyntaxHighlighter;
+
+private:
+    void highlightBlock(const QString &text) override;
+};
+
+///
+/// \brief Distinguishes literals and line comments before matching keywords.
+///
+void ScriptHighlighter::highlightBlock(const QString &text)
+{
+    static const QRegularExpression tokens(QStringLiteral(
+        R"js(("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|(//.*)|\b(const|let|var|function|return|if|else|throw|new|for|while|true|false|null|ua|state|log|inputs|value|oldValue|dt|elapsed|nodeId)\b)js"));
+    auto matches = tokens.globalMatch(text);
+    while (matches.hasNext()) {
+        const auto token = matches.next();
+        QTextCharFormat format;
+        if (token.hasCaptured(1))
+            format.setForeground(QColor(34, 151, 110));
+        else if (token.hasCaptured(2))
+            format.setFontItalic(true);
+        else
+            format.setFontWeight(QFont::Bold);
+        setFormat(token.capturedStart(), token.capturedLength(), format);
+    }
+}
+
+}
+
+
+///
+/// \brief Edits a private copy until the user applies changes.
+///
+ScriptsDialog::ScriptsDialog(ServerController &controller, QWidget *parent)
+    : AppBaseDialog(parent)
+    , _controller(controller)
+    , ui(new Ui::ScriptsDialog)
+    , _scripts(controller.project().scripts)
+{
+    ui->setupUi(this);
+    ui->splitter->setSizes({ 200, 660 });
+    ui->sourceEdit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    new ScriptHighlighter(ui->sourceEdit->document());
+    _completion = new QCompleter({ "ua.read()", "ua.write()", "ua.exists()", "state.get()", "state.set()",
+                                   "log.info()", "log.warn()", "log.error()", "nodeId", "oldValue", "value",
+                                   "elapsed", "dt", "inputs" }, this);
+    _completion->setWidget(ui->sourceEdit);
+    auto *shortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Space), ui->sourceEdit);
+    shortcut->setContext(Qt::WidgetShortcut);
+    connect(shortcut, &QShortcut::activated, this, &ScriptsDialog::complete);
+    connect(_completion, qOverload<const QString &>(&QCompleter::activated), this, &ScriptsDialog::insertCompletion);
+    ui->triggerBox->addItems({ tr("Manual"), tr("Periodic"), tr("Server start"), tr("Server stop"),
+                               tr("Client write"), tr("Value change"), tr("Method call") });
+    const auto variables = controller.addressSpace().scriptValues().keys();
+    ui->variables->addItems(variables);
+    ui->nodeBox->addItems(variables);
+    const auto methods = controller.snapshot().methods;
+    for (const auto &method : methods) {
+        if (method.kind == MethodInfo::Kind::Model || method.action == NodeDefinition::MethodAction::Scenario)
+            ui->nodeBox->addItem(MethodScenario::nodeReference(method.nodeId, method.namespaces));
+    }
+    for (const auto &script : _scripts)
+        ui->scripts->addItem(script.name);
+    ui->trustCheck->setChecked(controller.scriptsAllowed());
+
+    connect(ui->scripts, &QListWidget::currentRowChanged, this, &ScriptsDialog::select);
+    connect(ui->nameEdit, &QLineEdit::textChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->descriptionEdit, &QLineEdit::textChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->enabledCheck, &QCheckBox::toggled, this, &ScriptsDialog::updateDraft);
+    connect(ui->triggerBox, &QComboBox::currentIndexChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->intervalSpin, &QSpinBox::valueChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->nodeBox, &QComboBox::currentTextChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->sourceEdit, &QPlainTextEdit::textChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->addButton, &QPushButton::clicked, this, &ScriptsDialog::add);
+    connect(ui->duplicateButton, &QPushButton::clicked, this, &ScriptsDialog::duplicate);
+    connect(ui->removeButton, &QPushButton::clicked, this, &ScriptsDialog::remove);
+    connect(ui->importButton, &QPushButton::clicked, this, &ScriptsDialog::importFile);
+    connect(ui->exportButton, &QPushButton::clicked, this, &ScriptsDialog::exportFile);
+    connect(ui->insertButton, &QPushButton::clicked, this, &ScriptsDialog::insertRead);
+    connect(ui->checkButton, &QPushButton::clicked, this, &ScriptsDialog::check);
+    connect(ui->runButton, &QPushButton::clicked, this, &ScriptsDialog::run);
+    connect(ui->buttons, &QDialogButtonBox::accepted, this, &ScriptsDialog::finish);
+    connect(ui->buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(ui->buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &ScriptsDialog::apply);
+    ui->scripts->setCurrentRow(0);
+    refresh();
+}
+
+///
+/// \brief Releases the generated form.
+///
+ScriptsDialog::~ScriptsDialog()
+{
+    delete ui;
+}
+
+///
+/// \brief Loads the selected draft without treating field initialization as an edit.
+///
+void ScriptsDialog::select(int row)
+{
+    QScopedValueRollback<bool> guard(_loading, true);
+    const auto script = _scripts.value(row);
+    ui->nameEdit->setText(script.name);
+    ui->descriptionEdit->setText(script.description);
+    ui->enabledCheck->setChecked(script.enabled);
+    ui->triggerBox->setCurrentIndex(script.trigger);
+    ui->intervalSpin->setValue(script.intervalMs);
+    ui->nodeBox->setCurrentText(script.nodeId);
+    ui->sourceEdit->setPlainText(script.source);
+    ui->feedback->clear();
+    refresh();
+}
+
+///
+/// \brief Synchronizes draft fields before the selection can change.
+///
+void ScriptsDialog::updateDraft()
+{
+    const int row = ui->scripts->currentRow();
+    if (_loading || row < 0)
+        return;
+    auto &script = _scripts[row];
+    script.name = ui->nameEdit->text();
+    script.description = ui->descriptionEdit->text();
+    script.enabled = ui->enabledCheck->isChecked();
+    script.trigger = static_cast<ScriptDefinition::Trigger>(ui->triggerBox->currentIndex());
+    script.intervalMs = ui->intervalSpin->value();
+    script.nodeId = ui->nodeBox->currentText().trimmed();
+    script.source = ui->sourceEdit->toPlainText();
+    ui->scripts->item(row)->setText(script.name);
+    modified();
+}
+
+///
+/// \brief Requires a new trust decision for edited definitions.
+///
+void ScriptsDialog::modified()
+{
+    _dirty = true;
+    ui->trustCheck->setChecked(false);
+    ui->feedback->clear();
+    refresh();
+}
+
+///
+/// \brief Shows only fields relevant to the selected trigger.
+///
+void ScriptsDialog::refresh()
+{
+    const bool selected = ui->scripts->currentRow() >= 0;
+    ui->editor->setEnabled(selected);
+    ui->duplicateButton->setEnabled(selected);
+    ui->removeButton->setEnabled(selected);
+    ui->exportButton->setEnabled(selected);
+    ui->insertButton->setEnabled(ui->variables->count() > 0);
+    ui->intervalSpin->setVisible(ui->triggerBox->currentIndex() == ScriptDefinition::Periodic);
+    ui->nodeBox->setVisible(ui->triggerBox->currentIndex() >= ScriptDefinition::OnWrite);
+    ui->runButton->setEnabled(ui->triggerBox->currentIndex() == ScriptDefinition::Manual
+                              && ui->enabledCheck->isChecked());
+}
+
+///
+/// \brief Creates a disabled manual script.
+///
+void ScriptsDialog::add()
+{
+    ScriptDefinition script;
+    script.name = tr("Script %1").arg(_scripts.size() + 1);
+    append(script);
+}
+
+///
+/// \brief Copies the source and trigger with a fresh identity.
+///
+void ScriptsDialog::duplicate()
+{
+    auto script = _scripts.at(ui->scripts->currentRow());
+    script.id = QUuid::createUuid();
+    script.name = tr("%1 copy").arg(script.name);
+    script.enabled = false;
+    append(script);
+}
+
+///
+/// \brief Selects a new draft for immediate editing.
+///
+void ScriptsDialog::append(ScriptDefinition script)
+{
+    _scripts.append(script);
+    ui->scripts->addItem(script.name);
+    ui->scripts->setCurrentRow(_scripts.size() - 1);
+    modified();
+}
+
+///
+/// \brief Keeps the draft and list indices aligned while removing a row.
+///
+void ScriptsDialog::remove()
+{
+    const int row = ui->scripts->currentRow();
+    const QSignalBlocker blocker(ui->scripts);
+    _scripts.removeAt(row);
+    delete ui->scripts->takeItem(row);
+    ui->scripts->setCurrentRow(qMin(row, int(_scripts.size()) - 1));
+    select(ui->scripts->currentRow());
+    modified();
+}
+
+///
+/// \brief Imports source as a disabled draft without retaining the file path.
+///
+void ScriptsDialog::importFile()
+{
+    QFile file(QFileDialog::getOpenFileName(this, tr("Import script"), {}, "JavaScript (*.js)"));
+    if (file.fileName().isEmpty())
+        return;
+    if (!file.open(QIODevice::ReadOnly)) {
+        ui->feedback->setText(file.errorString());
+        return;
+    }
+    const auto bytes = file.readAll();
+    if (!bytes.isValidUtf8() || file.error() != QFileDevice::NoError) {
+        ui->feedback->setText(tr("Cannot read UTF-8 source."));
+        return;
+    }
+    ScriptDefinition script;
+    script.name = QFileInfo(file).completeBaseName();
+    script.source = QString::fromUtf8(bytes);
+    append(script);
+}
+
+///
+/// \brief Exports the selected draft independently of project changes.
+///
+void ScriptsDialog::exportFile()
+{
+    const auto path = QFileDialog::getSaveFileName(this, tr("Export script"), "script.js", "JavaScript (*.js)");
+    if (path.isEmpty())
+        return;
+    QSaveFile file(path);
+    const auto bytes = ui->sourceEdit->toPlainText().toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+        ui->feedback->setText(file.errorString());
+}
+
+///
+/// \brief Quotes node identifiers as JavaScript string literals.
+///
+void ScriptsDialog::insertRead()
+{
+    const auto json = QJsonDocument(QJsonArray { ui->variables->currentText() }).toJson(QJsonDocument::Compact);
+    ui->sourceEdit->insertPlainText("ua.read(" + QString::fromUtf8(json.mid(1, json.size() - 2)) + ")");
+}
+
+///
+/// \brief Compiles the selected draft without applying or executing it.
+///
+void ScriptsDialog::check()
+{
+    const auto error = ScriptRuntime::check(ui->sourceEdit->toPlainText());
+    ui->feedback->setText(error.isEmpty() ? tr("Syntax OK") : error);
+}
+
+///
+/// \brief Executes only the saved, explicitly authorized manual binding.
+///
+void ScriptsDialog::run()
+{
+    if (_dirty || !ui->trustCheck->isChecked() || !_controller.scriptsAllowed()) {
+        ui->feedback->setText(tr("Allow execution and click Apply before running."));
+        return;
+    }
+    const auto error = _controller.runScript(_scripts.at(ui->scripts->currentRow()).id);
+    ui->feedback->setText(error.isEmpty() ? tr("Completed. See the event log.") : error);
+}
+
+///
+/// \brief Validates all drafts before replacing any active bindings.
+///
+bool ScriptsDialog::apply()
+{
+    for (int i = 0; i < _scripts.size(); ++i) {
+        const auto &script = _scripts.at(i);
+        QString error;
+        if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty()))
+            error = tr("Specify a name and a target for node events.");
+        else if (script.enabled)
+            error = ScriptRuntime::check(script.source);
+        if (!error.isEmpty()) {
+            ui->scripts->setCurrentRow(i);
+            ui->feedback->setText(error);
+            return false;
+        }
+    }
+    if (_dirty)
+        _controller.setScripts(_scripts);
+    _dirty = false;
+    if (_controller.scriptsAllowed() != ui->trustCheck->isChecked())
+        _controller.allowScripts(ui->trustCheck->isChecked());
+    ui->feedback->setText(tr("Applied"));
+    return true;
+}
+
+///
+/// \brief Keeps invalid drafts open for correction.
+///
+void ScriptsDialog::finish()
+{
+    if (apply())
+        accept();
+}
+
+///
+/// \brief Includes the API object in dotted completion prefixes.
+///
+void ScriptsDialog::complete()
+{
+    const auto cursor = ui->sourceEdit->textCursor();
+    static const QRegularExpression prefix(QStringLiteral(R"([\w.]*$)"));
+    const auto text = cursor.block().text().left(cursor.positionInBlock());
+    _completion->setCompletionPrefix(prefix.match(text).captured());
+    _completion->complete(ui->sourceEdit->cursorRect());
+}
+
+///
+/// \brief Positions the cursor inside a completed call.
+///
+void ScriptsDialog::insertCompletion(const QString &text)
+{
+    auto cursor = ui->sourceEdit->textCursor();
+    cursor.insertText(text.mid(_completion->completionPrefix().size()));
+    if (text.endsWith("()"))
+        cursor.movePosition(QTextCursor::Left);
+    ui->sourceEdit->setTextCursor(cursor);
+}

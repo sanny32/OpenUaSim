@@ -1524,6 +1524,10 @@
         <source>OPC UA Info</source>
         <translation>Сведения об OPC UA</translation>
     </message>
+    <message>
+        <source>Scripts...</source>
+        <translation>Скрипты...</translation>
+    </message>
 </context>
 <context>
     <name>MessageDialog</name>
@@ -2284,6 +2288,10 @@
         <source>Cannot open &apos;%1&apos;: %2</source>
         <translation>Не удалось открыть «%1»: %2</translation>
     </message>
+    <message>
+        <source>Invalid script at index %1</source>
+        <translation>Некорректный скрипт с индексом %1</translation>
+    </message>
 </context>
 <context>
     <name>ProjectModels</name>
@@ -2480,6 +2488,10 @@
     <message>
         <source>Model method response skipped: %1</source>
         <translation>Ответ метода модели пропущен: %1</translation>
+    </message>
+    <message>
+        <source>Start the server and allow scripts first.</source>
+        <translation>Сначала запустите сервер и разрешите выполнение скриптов.</translation>
     </message>
 </context>
 <context>
@@ -3636,6 +3648,164 @@
     <message>
         <source>Not available</source>
         <translation>Нет данных</translation>
+    </message>
+</context>
+<context>
+    <name>ScriptManager</name>
+    <message>
+        <source>No enabled manual script with this ID.</source>
+        <translation>Нет включённого ручного скрипта с таким идентификатором.</translation>
+    </message>
+    <message>
+        <source>Invalid value or target %1</source>
+        <translation>Некорректное значение или целевой узел %1</translation>
+    </message>
+    <message>
+        <source>Multiple scripts handle this method.</source>
+        <translation>Для метода назначено несколько скриптов.</translation>
+    </message>
+    <message>
+        <source>Unknown method status.</source>
+        <translation>Неизвестный статус метода.</translation>
+    </message>
+    <message>
+        <source>Script output count does not match the method signature.</source>
+        <translation>Число выходных значений не соответствует сигнатуре метода.</translation>
+    </message>
+    <message>
+        <source>Invalid scalar output for %1</source>
+        <translation>Некорректное скалярное значение для %1</translation>
+    </message>
+</context>
+<context>
+    <name>ScriptsDialog</name>
+    <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Import JS...</source>
+        <translation>Импорт JS...</translation>
+    </message>
+    <message>
+        <source>Export JS...</source>
+        <translation>Экспорт JS...</translation>
+    </message>
+    <message>
+        <source>Script name</source>
+        <translation>Имя скрипта</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Включён</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Enter a JavaScript function body</source>
+        <translation>Введите тело функции JavaScript</translation>
+    </message>
+    <message>
+        <source>Insert read</source>
+        <translation>Вставить чтение</translation>
+    </message>
+    <message>
+        <source>Check syntax</source>
+        <translation>Проверить синтаксис</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Запустить</translation>
+    </message>
+    <message>
+        <source>I trust all scripts in this project. Allow execution for this session.</source>
+        <translation>Я доверяю всем скриптам проекта. Разрешить выполнение на время сеанса.</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>Periodic</source>
+        <translation>Периодически</translation>
+    </message>
+    <message>
+        <source>Server start</source>
+        <translation>Запуск сервера</translation>
+    </message>
+    <message>
+        <source>Server stop</source>
+        <translation>Остановка сервера</translation>
+    </message>
+    <message>
+        <source>Client write</source>
+        <translation>Запись клиента</translation>
+    </message>
+    <message>
+        <source>Value change</source>
+        <translation>Изменение значения</translation>
+    </message>
+    <message>
+        <source>Method call</source>
+        <translation>Вызов метода</translation>
+    </message>
+    <message>
+        <source>Script %1</source>
+        <translation>Скрипт %1</translation>
+    </message>
+    <message>
+        <source>%1 copy</source>
+        <translation>%1 (копия)</translation>
+    </message>
+    <message>
+        <source>Import script</source>
+        <translation>Импорт скрипта</translation>
+    </message>
+    <message>
+        <source>Cannot read UTF-8 source.</source>
+        <translation>Не удалось прочитать код в UTF-8.</translation>
+    </message>
+    <message>
+        <source>Export script</source>
+        <translation>Экспорт скрипта</translation>
+    </message>
+    <message>
+        <source>Syntax OK</source>
+        <translation>Синтаксис верный</translation>
+    </message>
+    <message>
+        <source>Allow execution and click Apply before running.</source>
+        <translation>Разрешите выполнение и нажмите «Применить» перед запуском.</translation>
+    </message>
+    <message>
+        <source>Completed. See the event log.</source>
+        <translation>Готово. См. журнал событий.</translation>
+    </message>
+    <message>
+        <source>Specify a name and a target for node events.</source>
+        <translation>Укажите имя и целевой узел для событий узла.</translation>
+    </message>
+    <message>
+        <source>Applied</source>
+        <translation>Изменения применены</translation>
     </message>
 </context>
 </TS>
