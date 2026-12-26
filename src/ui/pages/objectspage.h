@@ -45,6 +45,11 @@ public:
     ~ObjectsPage() override;
 
     ///
+    /// \brief Shares the unfiltered address space with independent navigation views.
+    ///
+    TreeModel &addressTree() const;
+
+    ///
     /// \brief Shares the current method metadata without rebuilding a server snapshot.
     ///
     const QHash<QString, MethodInfo> &methods() const;

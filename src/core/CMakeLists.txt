@@ -18,6 +18,7 @@ add_library(ouasim_core STATIC
     data/namespaceinfo.h
     data/projectconfig.h
     data/scriptdefinition.h
+    data/scriptnode.h
     data/serversnapshot.h
     data/serverstatus.h
     data/sessioninfo.h

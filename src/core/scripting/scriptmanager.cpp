@@ -17,7 +17,7 @@
 #include <QtConcurrentRun>
 
 ///
-/// \brief Observes writes to managed variables while execution is allowed.
+/// \brief Observes writes to managed variables for active script bindings.
 ///
 ScriptManager::ScriptManager(AddressSpace *space)
     : _space(space)

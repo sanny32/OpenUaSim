@@ -3,7 +3,7 @@
 
 ///
 /// \file scriptsdialog.h
-/// \brief Edits project scripts independently of session permission.
+/// \brief Edits project scripts and their triggers.
 ///
 
 #pragma once
@@ -11,8 +11,13 @@
 #include "appbasedialog.h"
 #include "data/methodinfo.h"
 #include "data/scriptdefinition.h"
+#include "data/scriptnode.h"
+#include <optional>
 
 class ServerController;
+class TreeModel;
+class QLineEdit;
+class ScriptNodeCompleter;
 class QCompleter;
 class QLabel;
 class QTimer;
@@ -28,7 +33,7 @@ public:
     ///
     /// \brief Edits a private copy until the user applies changes.
     ///
-    explicit ScriptsDialog(ServerController &controller, const QHash<QString, MethodInfo> &methods,
+    explicit ScriptsDialog(ServerController &controller, TreeModel &tree, const QHash<QString, MethodInfo> &methods,
                            QWidget *parent = nullptr);
 
     ///
@@ -55,6 +60,11 @@ private:
     void append(ScriptDefinition script);
     void importFile();
     void exportFile();
+    void scheduleSearch(const QString &text);
+    void searchNodes();
+    bool isMethodField(const QLineEdit *field) const;
+    const ScriptNodes &targetsFor(QLineEdit *field);
+    void browseNodes(QLineEdit *field);
     void insertRead();
     void complete();
     void insertCompletion(const QString &text);
@@ -66,9 +76,14 @@ private:
     void modified();
 
     ServerController &_controller;
+    TreeModel &_tree;
     Ui::ScriptsDialog *ui;
     QList<ScriptDefinition> _scripts;
     QCompleter *_completion;
+    ScriptNodeCompleter *_nodeCompletion;
+    QTimer *_searchTimer;
+    std::optional<ScriptNodes> _variables;
+    ScriptNodes _methods;
     QLabel *_zoomOverlay;
     QTimer *_zoomTimer;
     qreal _zoomOffset = 0;

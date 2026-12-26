@@ -58,10 +58,12 @@ private slots:
         auto array = variable("Samples", "Double");
         array.arrayLength = 2;
         QVERIFY(space.build({ folder("Test", { scalar, array }) }).isEmpty());
-        QCOMPARE(space.scriptVariableIds(), QStringList { scalar.nodeId });
-        QCOMPARE(space.scriptVariableIds(), space.scriptValues().keys());
+        const auto targets = space.scriptVariables();
+        QCOMPARE(targets.size(), 1);
+        QCOMPARE(targets.value(scalar.nodeId).name, scalar.browseName);
+        QCOMPARE(targets.value(scalar.nodeId).reference, space.scriptValues().firstKey());
         space.clear();
-        QVERIFY(space.scriptVariableIds().isEmpty());
+        QVERIFY(space.scriptVariables().isEmpty());
     }
 
     void buildsDefaultProject();

@@ -2490,8 +2490,8 @@
         <translation>Ответ метода модели пропущен: %1</translation>
     </message>
     <message>
-        <source>Start the server and allow scripts first.</source>
-        <translation>Сначала запустите сервер и разрешите выполнение скриптов.</translation>
+        <source>Start the server first.</source>
+        <translation>Сначала запустите сервер.</translation>
     </message>
 </context>
 <context>
@@ -3680,6 +3680,22 @@
 <context>
     <name>ScriptsDialog</name>
     <message>
+        <source>Browse address space</source>
+        <translation>Обзор адресного пространства</translation>
+    </message>
+    <message>
+        <source>Select variable</source>
+        <translation>Выбор переменной</translation>
+    </message>
+    <message>
+        <source>Select method</source>
+        <translation>Выбор метода</translation>
+    </message>
+    <message>
+        <source>Search by name or NodeId</source>
+        <translation>Поиск по имени или NodeId</translation>
+    </message>
+    <message>
         <source>Scripts</source>
         <translation>Скрипты</translation>
     </message>
@@ -3736,10 +3752,6 @@
         <translation>Запустить</translation>
     </message>
     <message>
-        <source>I trust all scripts in this project. Allow execution for this session.</source>
-        <translation>Я доверяю всем скриптам проекта. Разрешить выполнение на время сеанса.</translation>
-    </message>
-    <message>
         <source>Manual</source>
         <translation>Вручную</translation>
     </message>
@@ -3792,8 +3804,8 @@
         <translation>Синтаксис верный</translation>
     </message>
     <message>
-        <source>Allow execution and click Apply before running.</source>
-        <translation>Разрешите выполнение и нажмите «Применить» перед запуском.</translation>
+        <source>Click Apply before running.</source>
+        <translation>Перед запуском нажмите «Применить».</translation>
     </message>
     <message>
         <source>Completed. See the event log.</source>

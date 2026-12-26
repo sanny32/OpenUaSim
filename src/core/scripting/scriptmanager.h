@@ -31,7 +31,7 @@ public:
     std::optional<quint32> call(const MethodInfo &method, const QVariantList &inputs, QVariantList &outputs, QString &error);
 
     ///
-    /// \brief Observes writes to managed variables while execution is allowed.
+    /// \brief Observes writes to managed variables for active script bindings.
     ///
     explicit ScriptManager(AddressSpace *space);
 

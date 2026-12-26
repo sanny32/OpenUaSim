@@ -39,17 +39,7 @@ public:
     QString runScript(const QUuid &id);
 
     ///
-    /// \brief Reports session permission for the current script definitions.
-    ///
-    bool scriptsAllowed() const;
-
-    ///
-    /// \brief Grants or revokes execution for the current project in this session.
-    ///
-    void allowScripts(bool allowed);
-
-    ///
-    /// \brief Replaces script definitions and revokes execution permission.
+    /// \brief Applies enabled scripts without replaying the server start event.
     ///
     void setScripts(const QList<ScriptDefinition> &scripts);
 
@@ -446,7 +436,6 @@ private:
     AddressSpace _addressSpace;
     SimulationEngine _engine;
     ScriptManager _scripts;
-    bool _scriptsAllowed = false;
     ProjectConfig _project;
     QList<LogEntry> _log;
     bool _restartRequired = false;

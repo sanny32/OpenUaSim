@@ -869,7 +869,7 @@ void AddressSpace::registerVariable(QUaBaseDataVariable *variable, const NodeDef
         problems.append(QStringLiteral("%1: %2").arg(path, problem));
     // Historizing first, so the history starts with the initial value.
     applyHistorizing(variable, node.historizing);
-    const VariableShape shape { node.dataType, node.arrayLength, node.quality };
+    const VariableShape shape { node.dataType, node.arrayLength, node.quality, node.browseName };
     setTypedValue(variable, node.initialValue.isValid() ? node.initialValue : variable->value(), shape);
     applyAccess(variable, node.access);
     applyIcon(node.nodeId, *variable, node.icon);
@@ -915,25 +915,28 @@ void AddressSpace::handleValueChanged(const QVariant &value, const bool &network
 }
 
 ///
+/// \brief Lists portable scalar targets without sampling live values.
+///
+ScriptNodes AddressSpace::scriptVariables() const
+{
+    ScriptNodes nodes;
+    nodes.reserve(_shapes.size());
+    const auto namespaces = _server->namespaces();
+    for (auto it = _shapes.cbegin(); it != _shapes.cend(); ++it) {
+        if (it->arrayLength || !hasVariable(it.key()))
+            continue;
+        const auto &id = it.key();
+        const auto reference = id.startsWith(QLatin1String("ns=1;")) ? id : MethodScenario::nodeReference(id, namespaces);
+        if (!reference.isEmpty())
+            nodes.insert(id, { it->browseName, reference });
+    }
+    return nodes;
+}
+
+///
 /// \brief Returns portable script keys for managed scalar variables.
 ///
 QVariantMap AddressSpace::scriptValues() const
-{
-    return scriptBindings(true);
-}
-
-///
-/// \brief Lists portable scalar targets without sampling live values.
-///
-QStringList AddressSpace::scriptVariableIds() const
-{
-    return scriptBindings(false).keys();
-}
-
-///
-/// \brief Uses the same portable identifiers for editor choices and runtime lookups.
-///
-QVariantMap AddressSpace::scriptBindings(bool sampleValues) const
 {
     QVariantMap values;
     const auto namespaces = _server->namespaces();
@@ -941,10 +944,6 @@ QVariantMap AddressSpace::scriptBindings(bool sampleValues) const
         if (it->arrayLength || !hasVariable(it.key()))
             continue;
         const auto reference = MethodScenario::nodeReference(it.key(), namespaces);
-        if (!sampleValues) {
-            values.insert(reference, QVariant());
-            continue;
-        }
         QVariant current = value(it.key());
         if (it->dataType == "Int64" || it->dataType == "UInt64")
             current = current.toString();

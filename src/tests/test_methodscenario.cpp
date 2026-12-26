@@ -89,12 +89,12 @@ class TestMethodScenario : public QObject
 {
     Q_OBJECT
 private slots:
-    void scriptOverridesScenarioOnlyWithPermission()
+    void enabledScriptOverridesScenario()
     {
         ServerController controller;
         auto config = project();
         ScriptDefinition script;
-        script.enabled = true;
+        script.enabled = false;
         script.name = "Run";
         script.trigger = ScriptDefinition::OnCall;
         script.nodeId = "ns=1;s=Run";
@@ -114,7 +114,8 @@ private slots:
         QCOMPARE(client.callMethod(object, script.nodeId, { 3.0 }, outputs), UA_STATUSCODE_GOOD);
         QCOMPARE(outputs, (QVariantList { 3.0, 1.0 }));
         outputs.clear();
-        controller.allowScripts(true);
+        script.enabled = true;
+        controller.setScripts({ script });
         QCOMPARE(client.callMethod(object, script.nodeId, { 3.0 }, outputs), UA_STATUSCODE_GOOD);
         QCOMPARE(outputs, (QVariantList { 6.0, 3.0 }));
         QCOMPARE(client.callMethod(object, script.nodeId, { -1.0 }, outputs), UA_STATUSCODE_BADOUTOFRANGE);

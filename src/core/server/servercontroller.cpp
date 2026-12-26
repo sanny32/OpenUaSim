@@ -101,7 +101,6 @@ void ServerController::transferToThread(QThread *target)
 void ServerController::setProject(const ProjectConfig &project)
 {
     _scripts.reset();
-    _scriptsAllowed = false;
     _project = project;
     ProjectNodes::assignMissingNodeIds(_project.nodes);
     const QStringList loaded = _nodeSets.loaded();
@@ -113,6 +112,8 @@ void ServerController::setProject(const ProjectConfig &project)
     }
     _nodeSets.loadAll(_project.nodeSetFiles);
     rebuildNodes();
+    if (isRunning())
+        _scripts.activate(_project.scripts, false);
 }
 
 ///
@@ -957,8 +958,7 @@ bool ServerController::start()
     if (!_server.start(_project))
         return false;
     _engine.start();
-    if (_scriptsAllowed)
-        _scripts.activate(_project.scripts, true);
+    _scripts.activate(_project.scripts, true);
     setRestartRequired(false);
     return true;
 }
@@ -1134,33 +1134,14 @@ void ServerController::handleClientWrite(const QString &nodeId, const QVariant &
 }
 
 ///
-/// \brief Replaces script definitions and revokes execution permission.
+/// \brief Applies enabled scripts without replaying the server start event.
 ///
 void ServerController::setScripts(const QList<ScriptDefinition> &scripts)
 {
-    _scripts.reset();
-    _scriptsAllowed = false;
     _project.scripts = scripts;
-    emit projectEdited();
-}
-
-///
-/// \brief Grants or revokes execution for the current project in this session.
-///
-void ServerController::allowScripts(bool allowed)
-{
-    _scriptsAllowed = allowed;
-    _scripts.reset();
-    if (allowed && isRunning())
+    if (isRunning())
         _scripts.activate(_project.scripts, false);
-}
-
-///
-/// \brief Reports session permission for the current script definitions.
-///
-bool ServerController::scriptsAllowed() const
-{
-    return _scriptsAllowed;
+    emit projectEdited();
 }
 
 ///
@@ -1168,8 +1149,8 @@ bool ServerController::scriptsAllowed() const
 ///
 QString ServerController::runScript(const QUuid &id)
 {
-    if (!_scriptsAllowed || !isRunning())
-        return tr("Start the server and allow scripts first.");
+    if (!isRunning())
+        return tr("Start the server first.");
     return _scripts.runManual(id);
 }
 
@@ -1178,7 +1159,7 @@ QString ServerController::runScript(const QUuid &id)
 ///
 void ServerController::publishValues(const QHash<QString, QVariant> &values)
 {
-    if (!_scriptsAllowed) {
+    if (_project.scripts.isEmpty()) {
         emit valuesChanged(values);
         return;
     }

@@ -441,6 +441,14 @@ void ObjectsPage::setVariableColumnVisible(bool visible)
 }
 
 ///
+/// \brief Shares the unfiltered address space with independent navigation views.
+///
+TreeModel &ObjectsPage::addressTree() const
+{
+    return *_treeModel;
+}
+
+///
 /// \brief Shares the current method metadata without rebuilding a server snapshot.
 ///
 const QHash<QString, MethodInfo> &ObjectsPage::methods() const

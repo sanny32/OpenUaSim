@@ -3,10 +3,13 @@
 
 ///
 /// \file scriptsdialog.cpp
-/// \brief Project script editing, UTF-8 interchange and explicit session permission.
+/// \brief Project script editing and UTF-8 interchange.
 ///
 
 #include "scriptsdialog.h"
+#include "appicons.h"
+#include "scriptnodecompleter.h"
+#include "scriptnodedialog.h"
 #include "messagedialog.h"
 #include "scripthighlighter.h"
 #include "itemdelegate.h"
@@ -14,6 +17,7 @@
 #include "server/servercontroller.h"
 #include "server/methodscenario.h"
 #include "scripting/scriptruntime.h"
+#include <QAbstractItemView>
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QFontMetricsF>
@@ -32,10 +36,11 @@
 ///
 /// \brief Edits a private copy until the user applies changes.
 ///
-ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, MethodInfo> &methods,
+ScriptsDialog::ScriptsDialog(ServerController &controller, TreeModel &tree, const QHash<QString, MethodInfo> &methods,
                              QWidget *parent)
     : AppBaseDialog(parent)
     , _controller(controller)
+    , _tree(tree)
     , ui(new Ui::ScriptsDialog)
     , _scripts(controller.project().scripts)
 {
@@ -69,16 +74,32 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, 
     connect(_completion, qOverload<const QString &>(&QCompleter::activated), this, &ScriptsDialog::insertCompletion);
     ui->triggerBox->addItems({ tr("Manual"), tr("Periodic"), tr("Server start"), tr("Server stop"),
                                tr("Client write"), tr("Value change"), tr("Method call") });
-    const auto variables = controller.addressSpace().scriptVariableIds();
-    ui->variables->addItems(variables);
-    ui->nodeBox->addItems(variables);
+    _nodeCompletion = new ScriptNodeCompleter(this);
+    _nodeCompletion->setObjectName(QStringLiteral("nodeCompletion"));
+    _searchTimer = new QTimer(this);
+    _searchTimer->setSingleShot(true);
+    _searchTimer->setInterval(200);
+    connect(_searchTimer, &QTimer::timeout, this, &ScriptsDialog::searchNodes);
+    connect(ui->variables, &QLineEdit::textEdited, this, &ScriptsDialog::scheduleSearch);
+    connect(ui->nodeBox, &QLineEdit::textEdited, this, &ScriptsDialog::scheduleSearch);
+    connect(ui->variables, &QLineEdit::textChanged, this, [this](const QString &text) {
+        ui->insertButton->setEnabled(!text.trimmed().isEmpty());
+    });
+    const auto treeIcon = AppIcons::icon(QStringLiteral("list-tree"));
+    ui->browseVariable->setIcon(treeIcon);
+    ui->browseTarget->setIcon(treeIcon);
+    connect(ui->browseVariable, &QToolButton::clicked, this, [this] { browseNodes(ui->variables); });
+    connect(ui->browseTarget, &QToolButton::clicked, this, [this] { browseNodes(ui->nodeBox); });
+    ui->insertButton->setEnabled(false);
     for (const auto &method : methods) {
-        if (method.kind == MethodInfo::Kind::Model || method.action == NodeDefinition::MethodAction::Scenario)
-            ui->nodeBox->addItem(MethodScenario::nodeReference(method.nodeId, method.namespaces));
+        if (method.kind != MethodInfo::Kind::Model && method.action != NodeDefinition::MethodAction::Scenario)
+            continue;
+        const auto reference = MethodScenario::nodeReference(method.nodeId, method.namespaces);
+        if (!reference.isEmpty())
+            _methods.insert(method.nodeId, { method.displayName, reference });
     }
     for (const auto &script : _scripts)
         ui->scripts->addItem(script.name);
-    ui->trustCheck->setChecked(controller.scriptsAllowed());
 
     connect(ui->scripts, &QListWidget::currentRowChanged, this, &ScriptsDialog::select);
     connect(ui->nameEdit, &QLineEdit::textChanged, this, &ScriptsDialog::updateDraft);
@@ -86,7 +107,7 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, 
     connect(ui->enabledCheck, &QCheckBox::toggled, this, &ScriptsDialog::updateDraft);
     connect(ui->triggerBox, &QComboBox::currentIndexChanged, this, &ScriptsDialog::updateDraft);
     connect(ui->intervalSpin, &QSpinBox::valueChanged, this, &ScriptsDialog::updateDraft);
-    connect(ui->nodeBox, &QComboBox::currentTextChanged, this, &ScriptsDialog::updateDraft);
+    connect(ui->nodeBox, &QLineEdit::textChanged, this, &ScriptsDialog::updateDraft);
     connect(ui->sourceEdit, &QPlainTextEdit::textChanged, this, &ScriptsDialog::updateDraft);
     connect(ui->addButton, &QPushButton::clicked, this, &ScriptsDialog::add);
     connect(ui->duplicateButton, &QPushButton::clicked, this, &ScriptsDialog::duplicate);
@@ -123,7 +144,7 @@ void ScriptsDialog::select(int row)
     ui->enabledCheck->setChecked(script.enabled);
     ui->triggerBox->setCurrentIndex(script.trigger);
     ui->intervalSpin->setValue(script.intervalMs);
-    ui->nodeBox->setCurrentText(script.nodeId);
+    ui->nodeBox->setText(script.nodeId);
     ui->sourceEdit->setPlainText(script.source);
     showFeedback({});
     refresh();
@@ -146,19 +167,18 @@ void ScriptsDialog::updateDraft()
     script.enabled = ui->enabledCheck->isChecked();
     script.trigger = static_cast<ScriptDefinition::Trigger>(ui->triggerBox->currentIndex());
     script.intervalMs = ui->intervalSpin->value();
-    script.nodeId = ui->nodeBox->currentText().trimmed();
+    script.nodeId = ui->nodeBox->text().trimmed();
     script.source = source;
     ui->scripts->item(row)->setText(script.name);
     modified();
 }
 
 ///
-/// \brief Requires a new trust decision for edited definitions.
+/// \brief Marks drafts as pending until applied.
 ///
 void ScriptsDialog::modified()
 {
     _dirty = true;
-    ui->trustCheck->setChecked(false);
     showFeedback({});
     refresh();
 }
@@ -173,9 +193,10 @@ void ScriptsDialog::refresh()
     ui->duplicateButton->setEnabled(selected);
     ui->removeButton->setEnabled(selected);
     ui->exportButton->setEnabled(selected);
-    ui->insertButton->setEnabled(ui->variables->count() > 0);
     ui->intervalSpin->setVisible(ui->triggerBox->currentIndex() == ScriptDefinition::Periodic);
-    ui->nodeBox->setVisible(ui->triggerBox->currentIndex() >= ScriptDefinition::OnWrite);
+    const bool targeted = ui->triggerBox->currentIndex() >= ScriptDefinition::OnWrite;
+    ui->nodeBox->setVisible(targeted);
+    ui->browseTarget->setVisible(targeted);
     ui->runButton->setEnabled(ui->triggerBox->currentIndex() == ScriptDefinition::Manual
                               && ui->enabledCheck->isChecked());
 }
@@ -265,11 +286,75 @@ void ScriptsDialog::exportFile()
 }
 
 ///
+/// \brief Discards stale suggestions while typing or switching fields.
+/// \param text Current user input.
+///
+void ScriptsDialog::scheduleSearch(const QString &text)
+{
+    _searchTimer->stop();
+    _nodeCompletion->popup()->hide();
+    _nodeCompletion->setWidget(qobject_cast<QLineEdit *>(sender()));
+    if (!text.trimmed().isEmpty())
+        _searchTimer->start();
+}
+
+///
+/// \brief Shows suggestions only for the field still being edited.
+///
+void ScriptsDialog::searchNodes()
+{
+    auto *field = qobject_cast<QLineEdit *>(_nodeCompletion->widget());
+    if (!field || focusWidget() != field || !field->isVisible() || field->text().trimmed().isEmpty())
+        return;
+    _nodeCompletion->search(targetsFor(field), field->text().trimmed());
+    if (_nodeCompletion->completionCount())
+        _nodeCompletion->complete();
+}
+
+///
+/// \brief Distinguishes method bindings from variable reads and write events.
+/// \param field Field requesting a target.
+///
+bool ScriptsDialog::isMethodField(const QLineEdit *field) const
+{
+    return field == ui->nodeBox && ui->triggerBox->currentIndex() == ScriptDefinition::OnCall;
+}
+
+///
+/// \brief Shares eligible targets between text completion and tree navigation.
+/// \param field Read or event binding field.
+///
+const ScriptNodes &ScriptsDialog::targetsFor(QLineEdit *field)
+{
+    if (isMethodField(field))
+        return _methods;
+    if (!_variables)
+        _variables = _controller.addressSpace().scriptVariables();
+    return *_variables;
+}
+
+///
+/// \brief Preserves the current input until the user confirms a target.
+/// \param field Destination for the portable reference.
+///
+void ScriptsDialog::browseNodes(QLineEdit *field)
+{
+    _searchTimer->stop();
+    const auto &targets = targetsFor(field);
+    auto *picker = new ScriptNodeDialog(_tree, targets, this);
+    picker->setAttribute(Qt::WA_DeleteOnClose);
+    picker->setWindowTitle(isMethodField(field) ? tr("Select method") : tr("Select variable"));
+    picker->selectNode(field->text().trimmed());
+    connect(picker, &QDialog::accepted, field, [picker, field] { field->setText(picker->reference()); });
+    picker->open();
+}
+
+///
 /// \brief Quotes node identifiers as JavaScript string literals.
 ///
 void ScriptsDialog::insertRead()
 {
-    const auto json = QJsonDocument(QJsonArray { ui->variables->currentText() }).toJson(QJsonDocument::Compact);
+    const auto json = QJsonDocument(QJsonArray { ui->variables->text().trimmed() }).toJson(QJsonDocument::Compact);
     ui->sourceEdit->insertPlainText("ua.read(" + QString::fromUtf8(json.mid(1, json.size() - 2)) + ")");
 }
 
@@ -298,12 +383,12 @@ void ScriptsDialog::showSyntaxResult(const QString &error)
 }
 
 ///
-/// \brief Executes only the saved, explicitly authorized manual binding.
+/// \brief Runs the applied version of a manual script.
 ///
 void ScriptsDialog::run()
 {
-    if (_dirty || !ui->trustCheck->isChecked() || !_controller.scriptsAllowed()) {
-        showFeedback(tr("Allow execution and click Apply before running."));
+    if (_dirty) {
+        showFeedback(tr("Click Apply before running."));
         return;
     }
     const auto error = _controller.runScript(_scripts.at(ui->scripts->currentRow()).id);
@@ -334,8 +419,6 @@ bool ScriptsDialog::apply()
     if (_dirty)
         _controller.setScripts(_scripts);
     _dirty = false;
-    if (_controller.scriptsAllowed() != ui->trustCheck->isChecked())
-        _controller.allowScripts(ui->trustCheck->isChecked());
     showFeedback(tr("Applied"));
     return true;
 }

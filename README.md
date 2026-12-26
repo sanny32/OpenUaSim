@@ -46,28 +46,15 @@ Simulation sources produce scalar values.
 
 ### Method scenarios
 
-Create a **Method** with the **Scenario** action under a folder or object, then
-select it to add input and output arguments. Enter a built-in data type such as
-`Double` or `UInt32[]` for an array. Imported methods keep the signature defined
-by their model and offer the same source and action editors.
-
-For each output, double-click its **Source** cell and choose a constant, an input
-argument, a variable or a simulation. Constants use semicolons between array
-elements; an empty constant uses the type's default value. Input and variable
-sources must match the target's underlying data type and scalar or array shape.
-
-Use **Add SET** to assign a variable when the method is called. Enter its NodeId,
-double-click its **Source** cell, and use **Up**, **Down** or **Enabled** to control execution.
-Enabled assignments run in order, then output values are sampled. For example,
-a method can copy its first input into a setpoint variable and return that
-variable's updated value. A configured Bad response status performs no assignments.
-An unavailable source or target returns `BadConfigurationError`; already completed
-assignments are retained if a later runtime error occurs.
+Use a scenario to define what happens when a client calls an OPC UA method.
+A scenario can update variables and return values to the client.
 
 ### JavaScript
 
-Start the sample server, open **Server → Scripts**, click **New**, keep **Manual**
-and select **Enabled**. Enter this function body to toggle the tank inlet.
+Open **Server → Scripts** to create scripts that read and update server variables.
+Scripts can run manually, on a schedule or in response to server events.
+
+This example toggles the tank inlet valve in the sample project.
 
 ```js
 const valve = "ns=1;s=Tank_01.InletValve";
@@ -75,32 +62,8 @@ ua.write(valve, !ua.read(valve));
 log.info("Inlet open = " + ua.read(valve));
 ```
 
-Use **Check syntax**, review all scripts, then allow execution for this session,
-click **Apply** and **Run**. Use **Ctrl+Space** for API completion. Import and export
-use UTF-8 JavaScript files. Saving a project embeds the source in format 4.
-Opening a project or applying script edits clears the previous permission.
-
-Only run trusted projects. Scripts run in the application process with a 100 ms
-interrupt timer and no separate memory limit. Periodic scripts run on workers
-with a minimum interval of 10 ms. Busy ticks are skipped and an execution error
-stops that timer until reactivation. Other events run synchronously.
-
-- Use `ua.exists(id)`, `ua.read(id)` and `ua.write(id, value)` with managed scalar
-  variables. Use `ns=1;` for project nodes and `nsu=` for imported models.
-  Int64 and UInt64 reads use decimal strings. DateTime uses ISO 8601.
-  A script sees its own pending writes. Avoid driving the same target from
-  multiple scripts or a waveform generator.
-- **Client write** and **Value change** receive `nodeId`, `value` and `oldValue`.
-  Script writes do not trigger further write or change handlers.
-- **Server start** and **Server stop** run at the corresponding transitions.
-  Grant permission before starting to receive the start event.
-- `dt` and `elapsed` count seconds since the last dispatch and activation.
-  Use `state.get(key)` and `state.set(key, value)` for JSON data local to each
-  script until deactivation. Use `log.info`, `log.warn` and `log.error` for diagnostics.
-- **Method call** overrides a project scenario or configurable imported method.
-  Read `inputs` and return e.g. `{status: "Good", outputs: [inputs[0] * 2]}`
-  for a method with one numeric input and one scalar output. A Bad status
-  such as `"BadOutOfRange"` discards pending writes.
+Scripts are saved with the project. Enabled scripts run according to their
+triggers while the server is running.
 
 ## Quick start
 

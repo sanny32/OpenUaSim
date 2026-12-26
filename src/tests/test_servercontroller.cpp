@@ -61,18 +61,47 @@ private slots:
         config.scripts.append(script);
         controller.setProject(config);
         const QString valve = "ns=1;s=Tank_01.InletValve";
-        QVERIFY(controller.start());
-        QVERIFY(!controller.addressSpace().value(valve).toBool());
         QVERIFY(!controller.runScript(script.id).isEmpty());
-        controller.allowScripts(true);
+        QVERIFY(controller.start());
+        QVERIFY(controller.addressSpace().value(valve).toBool());
         QVERIFY(controller.runScript(script.id).isEmpty());
         QVERIFY(logContains(controller.log(), LogEntry::Category::Server, "Valve: manual"));
         QVERIFY(controller.restart());
         QVERIFY(controller.addressSpace().value(valve).toBool());
         controller.stop();
         QVERIFY(!controller.addressSpace().value(valve).toBool());
+        QVERIFY(!controller.runScript(script.id).isEmpty());
+    }
+
+    ///
+    /// \brief Replacing project scripts on a running server must not replay startup handlers.
+    ///
+    void replaceActiveScripts()
+    {
+        ServerController controller;
+        auto config = project();
         controller.setProject(config);
-        QVERIFY(!controller.scriptsAllowed());
+        QVERIFY(controller.start());
+        ScriptDefinition manual;
+        manual.enabled = true;
+        manual.name = "Manual";
+        manual.source = "log.info('active')";
+        ScriptDefinition startup;
+        startup.enabled = true;
+        startup.name = "Startup";
+        startup.trigger = ScriptDefinition::OnStart;
+        startup.source = "log.info('started')";
+        config.scripts = { manual, startup };
+        controller.setProject(config);
+        QVERIFY(controller.runScript(manual.id).isEmpty());
+        manual.enabled = false;
+        controller.setScripts({ manual, startup });
+        QVERIFY(!controller.runScript(manual.id).isEmpty());
+        QVERIFY(!logContains(controller.log(), LogEntry::Category::Server, "Startup: started"));
+        controller.setScripts(config.scripts);
+        QVERIFY(controller.runScript(manual.id).isEmpty());
+        controller.setProject(project());
+        QVERIFY(!controller.runScript(manual.id).isEmpty());
     }
 
     void periodicAndWriteScripts()
@@ -96,7 +125,6 @@ private slots:
         script.source = "log.info('changed'); ua.write(nodeId, !value)";
         config.scripts.append(script);
         controller.setProject(config);
-        controller.allowScripts(true);
         QVERIFY(controller.start());
         QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: tick"));
         UaTestClient client;
@@ -114,7 +142,8 @@ private slots:
         }
         QCOMPARE(lastPublished, controller.addressSpace().value(script.nodeId));
         controller.setScripts({});
-        QVERIFY(!controller.scriptsAllowed());
+        QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
+        QVERIFY(controller.addressSpace().value(script.nodeId).toBool());
     }
 
     void setProjectBuildsNodes();

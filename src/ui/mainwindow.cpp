@@ -1342,7 +1342,7 @@ void MainWindow::showScriptsDialog()
 {
     if (_busy || !_controller || findChild<ScriptsDialog *>())
         return;
-    auto *dialog = new ScriptsDialog(*_controller, ui->objectsPage->methods(), this);
+    auto *dialog = new ScriptsDialog(*_controller, ui->objectsPage->addressTree(), ui->objectsPage->methods(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
 }
