@@ -4,6 +4,8 @@
 #include <QAction>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
+#include <QTextBlock>
+#include <QTextLayout>
 #include "scriptsdialog.h"
 #include <QCompleter>
 #include <QFile>
@@ -72,6 +74,20 @@
 
 namespace {
 
+///
+/// \brief Samples the syntax format applied at a token in the editor.
+///
+QColor scriptColor(const QTextBlock &block, const QString &token)
+{
+    const int position = block.text().indexOf(token);
+    for (const auto &range : block.layout()->formats()) {
+        if (range.start <= position && position < range.start + range.length
+            && range.format.hasProperty(QTextFormat::ForegroundBrush))
+            return range.format.foreground().color();
+    }
+    return {};
+}
+
 template <typename T>
 T *child(const QWidget &parent, const char *name)
 {
@@ -99,6 +115,56 @@ class TestMainWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void scriptEditorAppearance()
+    {
+        ServerController controller;
+        ScriptsDialog dialog(controller);
+        child<QPushButton>(dialog, "addButton")->click();
+        auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+        const auto fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        QVERIFY(source->fontInfo().pixelSize() >= QFontInfo(fixed).pixelSize());
+        QVERIFY(source->fontInfo().pixelSize() >= dialog.fontInfo().pixelSize());
+        QVERIFY(source->fontMetrics().xHeight() + 1 >= dialog.fontMetrics().xHeight());
+        QFont larger = dialog.font();
+        larger.setPixelSize(source->fontInfo().pixelSize() + 6);
+        dialog.setFont(larger);
+        QVERIFY(source->fontInfo().pixelSize() >= larger.pixelSize());
+        QVERIFY(source->fontMetrics().xHeight() + 1 >= dialog.fontMetrics().xHeight());
+
+        source->setPlainText("const n = ua.read('x//y') + 12.5; // note\n/* start\nreturn 42 */ log.info(n)");
+        const auto first = source->document()->firstBlock();
+        const auto last = source->document()->lastBlock();
+        QTRY_VERIFY(first.layout()->formats().size() >= 6);
+        const auto keyword = scriptColor(first, "const");
+        const auto comment = scriptColor(first, "// note");
+        QVERIFY(keyword.isValid());
+        QVERIFY(comment.isValid());
+        QCOMPARE(scriptColor(last, "return"), comment);
+        QCOMPARE(scriptColor(first, "'x"), scriptColor(first, "//y"));
+        const QSet<QRgb> colors { keyword.rgb(), comment.rgb(), scriptColor(first, "ua").rgb(),
+                                 scriptColor(first, "read").rgb(), scriptColor(first, "'x").rgb(),
+                                 scriptColor(first, "12.5").rgb() };
+        QCOMPARE(colors.size(), 6);
+        QCOMPARE(scriptColor(last, "log"), scriptColor(first, "ua"));
+        QCOMPARE(scriptColor(last, "info"), scriptColor(first, "read"));
+        auto *trust = child<QCheckBox>(dialog, "trustCheck");
+        trust->setChecked(true);
+        auto palette = source->palette();
+        const bool dark = palette.base().color().lightness() < 128;
+        palette.setColor(QPalette::Base, dark ? Qt::white : Qt::black);
+        source->setPalette(palette);
+        QTRY_VERIFY(scriptColor(first, "const") != keyword);
+        QVERIFY(trust->isChecked());
+        QVERIFY(scriptColor(first, "const").isValid());
+        QCOMPARE(scriptColor(first, "const").lightness() > 128, !dark);
+        source->setPlainText("let s = `first\n// second`; return 0x2a");
+        const auto continuation = source->document()->lastBlock();
+        QTRY_VERIFY(scriptColor(continuation, "second").isValid());
+        QCOMPARE(scriptColor(continuation, "second"), scriptColor(source->document()->firstBlock(), "first"));
+        QVERIFY(scriptColor(continuation, "return") != scriptColor(continuation, "second"));
+        QVERIFY(scriptColor(continuation, "0x2a").isValid());
+    }
+
     void editsScriptsWithoutImplicitTrust()
     {
         ServerController controller;

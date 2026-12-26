@@ -32,7 +32,11 @@ public:
     ///
     ~ScriptsDialog() override;
 
+protected:
+    void changeEvent(QEvent *event) override;
+
 private:
+    void updateEditorFont();
     void select(int row);
     void updateDraft();
     void refresh();

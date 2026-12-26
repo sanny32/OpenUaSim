@@ -109,6 +109,8 @@ add_library(ouasim_ui STATIC
     widgets/texttooltip.h
     widgets/elidedlineedit.cpp
     widgets/elidedlineedit.h
+    widgets/scripthighlighter.cpp
+    widgets/scripthighlighter.h
     widgets/eventlogwidget.cpp
     widgets/eventlogwidget.h
     widgets/itemdelegate.cpp

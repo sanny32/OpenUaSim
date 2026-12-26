@@ -7,12 +7,15 @@
 ///
 
 #include "scriptsdialog.h"
+#include "scripthighlighter.h"
 #include "ui_scriptsdialog.h"
 #include "server/servercontroller.h"
 #include "server/methodscenario.h"
 #include "scripting/scriptruntime.h"
 #include <QFileDialog>
 #include <QFontDatabase>
+#include <QFontMetricsF>
+#include <QEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
@@ -21,42 +24,6 @@
 #include <QCompleter>
 #include <QRegularExpression>
 #include <QShortcut>
-#include <QSyntaxHighlighter>
-
-namespace {
-
-class ScriptHighlighter final : public QSyntaxHighlighter
-{
-public:
-    using QSyntaxHighlighter::QSyntaxHighlighter;
-
-private:
-    void highlightBlock(const QString &text) override;
-};
-
-///
-/// \brief Distinguishes literals and line comments before matching keywords.
-///
-void ScriptHighlighter::highlightBlock(const QString &text)
-{
-    static const QRegularExpression tokens(QStringLiteral(
-        R"js(("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|(//.*)|\b(const|let|var|function|return|if|else|throw|new|for|while|true|false|null|ua|state|log|inputs|value|oldValue|dt|elapsed|nodeId)\b)js"));
-    auto matches = tokens.globalMatch(text);
-    while (matches.hasNext()) {
-        const auto token = matches.next();
-        QTextCharFormat format;
-        if (token.hasCaptured(1))
-            format.setForeground(QColor(34, 151, 110));
-        else if (token.hasCaptured(2))
-            format.setFontItalic(true);
-        else
-            format.setFontWeight(QFont::Bold);
-        setFormat(token.capturedStart(), token.capturedLength(), format);
-    }
-}
-
-}
-
 
 ///
 /// \brief Edits a private copy until the user applies changes.
@@ -69,8 +36,8 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, QWidget *parent)
 {
     ui->setupUi(this);
     ui->splitter->setSizes({ 200, 660 });
-    ui->sourceEdit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    new ScriptHighlighter(ui->sourceEdit->document());
+    updateEditorFont();
+    new ScriptHighlighter(ui->sourceEdit);
     _completion = new QCompleter({ "ua.read()", "ua.write()", "ua.exists()", "state.get()", "state.set()",
                                    "log.info()", "log.warn()", "log.error()", "nodeId", "oldValue", "value",
                                    "elapsed", "dt", "inputs" }, this);
@@ -151,13 +118,16 @@ void ScriptsDialog::updateDraft()
     if (_loading || row < 0)
         return;
     auto &script = _scripts[row];
+    const auto source = ui->sourceEdit->toPlainText();
+    if (sender() == ui->sourceEdit && source == script.source)
+        return;
     script.name = ui->nameEdit->text();
     script.description = ui->descriptionEdit->text();
     script.enabled = ui->enabledCheck->isChecked();
     script.trigger = static_cast<ScriptDefinition::Trigger>(ui->triggerBox->currentIndex());
     script.intervalMs = ui->intervalSpin->value();
     script.nodeId = ui->nodeBox->currentText().trimmed();
-    script.source = ui->sourceEdit->toPlainText();
+    script.source = source;
     ui->scripts->item(row)->setText(script.name);
     modified();
 }
@@ -372,4 +342,27 @@ void ScriptsDialog::showFeedback(const QString &message)
 {
     ui->feedback->setText(message);
     ui->feedback->setVisible(!message.isEmpty());
+}
+
+///
+/// \brief Matches the UI's lowercase height when the platform's fixed font runs small.
+///
+void ScriptsDialog::updateEditorFont()
+{
+    QFont code = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    const qreal height = QFontMetricsF(code, this).xHeight();
+    const qreal target = QFontMetricsF(font(), this).xHeight();
+    const qreal scale = height > 0 ? qMax(1.0, target / height) : 1.0;
+    code.setPointSizeF(qMax(fontInfo().pointSizeF(), QFontInfo(code).pointSizeF() * scale));
+    ui->sourceEdit->setFont(code);
+}
+
+///
+/// \brief Follows changes to the platform or application font while editing.
+///
+void ScriptsDialog::changeEvent(QEvent *event)
+{
+    AppBaseDialog::changeEvent(event);
+    if (event->type() == QEvent::FontChange)
+        updateEditorFont();
 }
