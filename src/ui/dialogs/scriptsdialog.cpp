@@ -7,6 +7,7 @@
 ///
 
 #include "scriptsdialog.h"
+#include "messagedialog.h"
 #include "scripthighlighter.h"
 #include "itemdelegate.h"
 #include "ui_scriptsdialog.h"
@@ -277,8 +278,23 @@ void ScriptsDialog::insertRead()
 ///
 void ScriptsDialog::check()
 {
-    const auto error = ScriptRuntime::check(ui->sourceEdit->toPlainText());
-    showFeedback(error.isEmpty() ? tr("Syntax OK") : error);
+    showSyntaxResult(ScriptRuntime::check(ui->sourceEdit->toPlainText()));
+}
+
+///
+/// \brief Reports syntax diagnostics without changing the editor layout.
+/// \param error Empty when compilation succeeded.
+///
+void ScriptsDialog::showSyntaxResult(const QString &error)
+{
+    const auto title = tr("Check syntax");
+    if (!error.isEmpty()) {
+        MessageDialog::warning(title, error, this);
+        return;
+    }
+    auto *dialog = new MessageDialog(QStyle::SP_MessageBoxInformation, title, tr("Syntax OK"), {}, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
 }
 
 ///
@@ -301,14 +317,17 @@ bool ScriptsDialog::apply()
 {
     for (int i = 0; i < _scripts.size(); ++i) {
         const auto &script = _scripts.at(i);
-        QString error;
-        if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty()))
-            error = tr("Specify a name and a target for node events.");
-        else if (script.enabled)
-            error = ScriptRuntime::check(script.source);
+        if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty())) {
+            ui->scripts->setCurrentRow(i);
+            showFeedback(tr("Specify a name and a target for node events."));
+            return false;
+        }
+        if (!script.enabled)
+            continue;
+        const auto error = ScriptRuntime::check(script.source);
         if (!error.isEmpty()) {
             ui->scripts->setCurrentRow(i);
-            showFeedback(error);
+            showSyntaxResult(error);
             return false;
         }
     }

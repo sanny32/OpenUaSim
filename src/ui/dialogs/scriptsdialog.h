@@ -59,6 +59,7 @@ private:
     void complete();
     void insertCompletion(const QString &text);
     void check();
+    void showSyntaxResult(const QString &error);
     void run();
     bool apply();
     void finish();

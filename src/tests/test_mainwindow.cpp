@@ -294,6 +294,36 @@ private slots:
         QVERIFY(scriptColor(continuation, "0x2a").isValid());
     }
 
+    ///
+    /// \brief Checks that syntax notices leave the script workspace unchanged.
+    ///
+    void scriptSyntaxMessages()
+    {
+        ServerController controller;
+        ScriptsDialog dialog(controller, {});
+        child<QPushButton>(dialog, "addButton")->click();
+        auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+        dialog.show();
+        QTRY_VERIFY(dialog.isVisible());
+        for (const bool valid : { true, false }) {
+            source->setPlainText(valid ? "const n = 1;" : "const = ;");
+            const auto size = dialog.size();
+            const auto editorSize = source->size();
+            child<QPushButton>(dialog, "checkButton")->click();
+            QPointer<MessageDialog> box = dialog.findChild<MessageDialog *>();
+            QVERIFY(box && box->isVisible());
+            QVERIFY(!messageText(box).isEmpty());
+            QCOMPARE(messageText(box) == QStringLiteral("Syntax OK"), valid);
+            QVERIFY(child<QLabel>(dialog, "feedback")->isHidden());
+            QCOMPARE(dialog.size(), size);
+            QCOMPARE(source->size(), editorSize);
+            box->accept();
+            QTRY_VERIFY(box.isNull());
+            QCOMPARE(dialog.size(), size);
+            QCOMPARE(source->size(), editorSize);
+        }
+    }
+
     void editsScriptsWithoutImplicitTrust()
     {
         ServerController controller;
@@ -322,8 +352,10 @@ private slots:
         source->setPlainText("const = ;");
         apply->click();
         QVERIFY(controller.project().scripts.isEmpty());
-        QVERIFY(!feedback->isHidden());
-        QVERIFY(!feedback->text().isEmpty());
+        QVERIFY(feedback->isHidden());
+        auto *warning = dialog->findChild<MessageDialog *>();
+        QVERIFY(warning && !messageText(warning).isEmpty());
+        warning->accept();
         source->setPlainText("log.info('ok')");
         QVERIFY(feedback->isHidden());
         apply->click();
