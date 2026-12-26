@@ -64,11 +64,16 @@ private slots:
         QVERIFY(!controller.runScript(script.id).isEmpty());
         QVERIFY(controller.start());
         QVERIFY(controller.addressSpace().value(valve).toBool());
+        auto *manager = controller.addressSpace().scriptManager();
+        QCOMPARE(manager->statuses().value(config.scripts.first().id).runs, 1u);
+        QCOMPARE(manager->statuses().value(script.id).runs, 0u);
         QVERIFY(controller.runScript(script.id).isEmpty());
+        QCOMPARE(manager->statuses().value(script.id).runs, 1u);
         QVERIFY(logContains(controller.log(), LogEntry::Category::Server, "Valve: manual"));
         QVERIFY(controller.restart());
         QVERIFY(controller.addressSpace().value(valve).toBool());
         controller.stop();
+        QVERIFY(manager->statuses().isEmpty());
         QVERIFY(!controller.addressSpace().value(valve).toBool());
         QVERIFY(!controller.runScript(script.id).isEmpty());
     }

@@ -26,6 +26,18 @@ ScriptManager::ScriptManager(AddressSpace *space)
 }
 
 ///
+/// \brief Returns active bindings keyed by script ID without sampling server variables.
+///
+QHash<QUuid, ScriptManager::Status> ScriptManager::statuses() const
+{
+    QHash<QUuid, Status> result;
+    result.reserve(_bindings.size());
+    for (const auto &binding : _bindings)
+        result.insert(binding.script.id, binding.status);
+    return result;
+}
+
+///
 /// \brief Starts enabled bindings and optionally delivers the server start event.
 ///
 void ScriptManager::activate(const QList<ScriptDefinition> &scripts, bool starting)
@@ -37,6 +49,7 @@ void ScriptManager::activate(const QList<ScriptDefinition> &scripts, bool starti
             continue;
         Binding &binding = _bindings.emplaceBack();
         binding.script = script;
+        binding.status.trigger = script.trigger;
         if (script.trigger == ScriptDefinition::Periodic) {
             binding.timer = new QTimer(this);
             connect(binding.timer, &QTimer::timeout, this, &ScriptManager::scheduled);
@@ -45,6 +58,7 @@ void ScriptManager::activate(const QList<ScriptDefinition> &scripts, bool starti
             binding.previous = _space->value(_space->scriptTarget(script.nodeId));
         }
     }
+    emit activityChanged();
     if (starting) {
         for (auto &binding : _bindings) {
             if (binding.script.trigger == ScriptDefinition::OnStart)
@@ -63,6 +77,7 @@ void ScriptManager::reset()
         delete binding.pending;
     }
     _bindings.clear();
+    emit activityChanged();
 }
 
 ///
@@ -94,6 +109,11 @@ QString ScriptManager::runManual(const QUuid &id)
 ///
 ScriptRuntime::Context ScriptManager::context(Binding &binding)
 {
+    ++binding.status.runs;
+    binding.status.lastRun = QTime::currentTime();
+    binding.status.running = true;
+    binding.status.error.clear();
+    emit activityChanged();
     ScriptRuntime::Context event;
     event.values = _space->scriptValues();
     event.state = binding.state;
@@ -182,6 +202,9 @@ QString ScriptManager::publish(Binding &binding, const ScriptRuntime::Result &re
         }
         changes.insert(target, typed);
     }
+    binding.status.running = false;
+    binding.status.error = error;
+    emit activityChanged();
     if (!error.isEmpty()) {
         log(binding, LogEntry::Level::Error, error);
         return error;
@@ -222,6 +245,9 @@ std::optional<quint32> ScriptManager::call(const MethodInfo &method, const QVari
             continue;
         if (handler) {
             error = tr("Multiple scripts handle this method.");
+            handler->status.error = error;
+            binding.status.error = error;
+            emit activityChanged();
             return UA_STATUSCODE_BADCONFIGURATIONERROR;
         }
         handler = &binding;
@@ -229,12 +255,26 @@ std::optional<quint32> ScriptManager::call(const MethodInfo &method, const QVari
     if (!handler)
         return std::nullopt;
 
-    auto event = context(*handler);
+    error.clear();
+    const auto status = invoke(*handler, method, inputs, outputs, error);
+    handler->status.running = false;
+    handler->status.error = error;
+    emit activityChanged();
+    return status;
+}
+
+///
+/// \brief Validates the method response before publishing the script's writes.
+///
+quint32 ScriptManager::invoke(Binding &handler, const MethodInfo &method, const QVariantList &inputs,
+                              QVariantList &outputs, QString &error)
+{
+    auto event = context(handler);
     event.inputs = inputs;
-    const auto result = ScriptRuntime::run(handler->script.source, event);
+    const auto result = ScriptRuntime::run(handler.script.source, event);
     if (!result.error.isEmpty()) {
         error = result.error;
-        log(*handler, LogEntry::Level::Error, error);
+        log(handler, LogEntry::Level::Error, error);
         return UA_STATUSCODE_BADINTERNALERROR;
     }
     const auto response = result.response.toMap();
@@ -261,7 +301,7 @@ std::optional<quint32> ScriptManager::call(const MethodInfo &method, const QVari
         }
         typed.append(value);
     }
-    error = publish(*handler, result);
+    error = publish(handler, result);
     if (!error.isEmpty())
         return UA_STATUSCODE_BADCONFIGURATIONERROR;
     outputs = typed;

@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QTimer>
+#include <QTime>
 #include <optional>
 
 struct MethodInfo;
@@ -25,6 +26,21 @@ class ScriptManager : public QObject
     Q_OBJECT
 
 public:
+    /// \brief Activity since the most recent activation of a script.
+    struct Status
+    {
+        ScriptDefinition::Trigger trigger = ScriptDefinition::Manual;
+        quint64 runs = 0;
+        QTime lastRun;
+        QString error;
+        bool running = false;
+    };
+
+    ///
+    /// \brief Returns active bindings keyed by script ID without sampling server variables.
+    ///
+    QHash<QUuid, Status> statuses() const;
+
     ///
     /// \brief Answers a bound method or leaves the declarative scenario in control.
     ///
@@ -57,6 +73,11 @@ public:
 
 signals:
     ///
+    /// \brief Notifies observers that runtime activity has changed.
+    ///
+    void activityChanged();
+
+    ///
     /// \brief Reports script diagnostics in the server log.
     ///
     void logged(const LogEntry &entry);
@@ -70,6 +91,7 @@ private:
     struct Binding
     {
         ScriptDefinition script;
+        Status status;
         QVariantMap state;
         QVariant previous;
         qint64 last = 0;
@@ -77,6 +99,7 @@ private:
         QFutureWatcher<ScriptRuntime::Result> *pending = nullptr;
     };
 
+    quint32 invoke(Binding &handler, const MethodInfo &method, const QVariantList &inputs, QVariantList &outputs, QString &error);
     void scheduled();
     void completed();
     void written(const QString &id, const QVariant &value, bool client);

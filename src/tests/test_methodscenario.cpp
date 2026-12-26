@@ -118,8 +118,15 @@ private slots:
         controller.setScripts({ script });
         QCOMPARE(client.callMethod(object, script.nodeId, { 3.0 }, outputs), UA_STATUSCODE_GOOD);
         QCOMPARE(outputs, (QVariantList { 6.0, 3.0 }));
+        auto *manager = controller.addressSpace().scriptManager();
+        QCOMPARE(manager->statuses().value(script.id).runs, 1u);
+        QVERIFY(manager->statuses().value(script.id).error.isEmpty());
         QCOMPARE(client.callMethod(object, script.nodeId, { -1.0 }, outputs), UA_STATUSCODE_BADOUTOFRANGE);
         QCOMPARE(client.callMethod(object, script.nodeId, { 0.0 }, outputs), UA_STATUSCODE_BADTYPEMISMATCH);
+        const auto failed = manager->statuses().value(script.id);
+        QCOMPARE(failed.runs, 3u);
+        QVERIFY(!failed.running);
+        QVERIFY(!failed.error.isEmpty());
         QCOMPARE(controller.addressSpace().value("ns=1;s=A").toDouble(), 3.0);
     }
 

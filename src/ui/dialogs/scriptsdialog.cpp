@@ -13,6 +13,7 @@
 #include "messagedialog.h"
 #include "scripthighlighter.h"
 #include "itemdelegate.h"
+#include "itemroles.h"
 #include "ui_scriptsdialog.h"
 #include "server/servercontroller.h"
 #include "server/methodscenario.h"
@@ -32,6 +33,49 @@
 #include <QShortcut>
 #include <QTimer>
 #include <QWheelEvent>
+
+namespace {
+
+struct ScriptIndicator
+{
+    StatusKind kind;
+    QString text;
+};
+
+///
+/// \brief Describes the applied binding even when the editor contains a different draft.
+/// \param status Activity reported by the running server.
+///
+ScriptIndicator activeIndicator(const ScriptManager::Status &status)
+{
+    if (!status.error.isEmpty()) {
+        const auto text = status.trigger == ScriptDefinition::Periodic
+            ? ScriptsDialog::tr("Stopped on error") : ScriptsDialog::tr("Last run failed");
+        return { StatusKind::Error, text };
+    }
+    if (status.running)
+        return { StatusKind::Good, ScriptsDialog::tr("Running") };
+    switch (status.trigger) {
+    case ScriptDefinition::Periodic:
+        return { StatusKind::Good, ScriptsDialog::tr("Timer active") };
+    case ScriptDefinition::Manual:
+        if (!status.runs)
+            return { StatusKind::Info, ScriptsDialog::tr("Ready to run") };
+        return { StatusKind::Good, ScriptsDialog::tr("Completed") };
+    case ScriptDefinition::OnStart:
+        if (status.runs)
+            return { StatusKind::Good, ScriptsDialog::tr("Completed") };
+        return { StatusKind::Info, ScriptsDialog::tr("Waiting for server start") };
+    case ScriptDefinition::OnStop:
+        return { StatusKind::Info, ScriptsDialog::tr("Waiting for server stop") };
+    case ScriptDefinition::OnCall:
+        return { StatusKind::Info, ScriptsDialog::tr("Waiting for method call") };
+    default:
+        return { StatusKind::Info, ScriptsDialog::tr("Waiting for event") };
+    }
+}
+
+}
 
 ///
 /// \brief Edits a private copy until the user applies changes.
@@ -121,6 +165,15 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, TreeModel &tree, cons
     connect(ui->buttons, &QDialogButtonBox::accepted, this, &ScriptsDialog::finish);
     connect(ui->buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(ui->buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &ScriptsDialog::apply);
+    auto *statusTimer = new QTimer(this);
+    statusTimer->setSingleShot(true);
+    statusTimer->setInterval(200);
+    connect(statusTimer, &QTimer::timeout, this, &ScriptsDialog::refreshStatus);
+    connect(controller.addressSpace().scriptManager(), &ScriptManager::activityChanged, this, [statusTimer] {
+        if (!statusTimer->isActive())
+            statusTimer->start();
+    });
+    connect(&controller, &ServerController::runningChanged, this, &ScriptsDialog::refreshStatus);
     ui->scripts->setCurrentRow(0);
     refresh();
 }
@@ -183,6 +236,8 @@ void ScriptsDialog::updateDraft()
 ///
 void ScriptsDialog::modified()
 {
+    if (!_dirty)
+        setWindowTitle(tr("Scripts") + QStringLiteral(" *"));
     _dirty = true;
     refresh();
 }
@@ -193,6 +248,7 @@ void ScriptsDialog::modified()
 void ScriptsDialog::refresh()
 {
     const bool selected = ui->scripts->currentRow() >= 0;
+    refreshStatus();
     ui->editor->setEnabled(selected);
     ui->duplicateButton->setEnabled(selected);
     ui->removeButton->setEnabled(selected);
@@ -205,6 +261,39 @@ void ScriptsDialog::refresh()
     ui->browseTarget->setVisible(targeted);
     ui->runButton->setEnabled(ui->triggerBox->currentIndex() == ScriptDefinition::Manual
                               && ui->enabledCheck->isChecked());
+}
+
+///
+/// \brief Shows per-script activity without changing the layout or reading signal values.
+///
+void ScriptsDialog::refreshStatus()
+{
+    const auto statuses = _controller.addressSpace().scriptManager()->statuses();
+    QHash<QUuid, bool> applied;
+    for (const auto &script : _controller.project().scripts)
+        applied.insert(script.id, script.enabled);
+
+    for (int row = 0; row < _scripts.size(); ++row) {
+        const auto id = _scripts.at(row).id;
+        const auto status = statuses.constFind(id);
+        ScriptIndicator indicator;
+        if (status != statuses.cend()) {
+            indicator = activeIndicator(*status);
+            if (status->runs) {
+                indicator.text += tr(" · Runs: %1 · Last start: %2")
+                    .arg(status->runs).arg(status->lastRun.toString("HH:mm:ss"));
+            }
+        } else if (!applied.contains(id)) {
+            indicator = { StatusKind::Warning, tr("Not applied") };
+        } else if (!applied.value(id)) {
+            indicator = { StatusKind::Inactive, tr("Disabled") };
+        } else {
+            indicator = { StatusKind::Inactive, tr("Server stopped") };
+        }
+        auto *item = ui->scripts->item(row);
+        item->setData(ItemRoles::Status, ItemRoles::statusValue(indicator.kind));
+        item->setToolTip(indicator.text);
+    }
 }
 
 ///
@@ -410,6 +499,7 @@ void ScriptsDialog::run()
         return;
     }
     const auto error = _controller.runScript(_scripts.at(ui->scripts->currentRow()).id);
+    refreshStatus();
     if (error.isEmpty())
         showInformation(tr("Run"), tr("Completed. See the event log."));
     else
@@ -425,12 +515,12 @@ bool ScriptsDialog::saveDrafts()
         const auto &script = _scripts.at(i);
         if (script.trigger == ScriptDefinition::OnCall && scriptNodeId(_methods, script.nodeId).isEmpty()) {
             ui->scripts->setCurrentRow(i);
-            MessageDialog::warning(windowTitle(), tr("Select an available method or enter its NodeId."), this);
+            MessageDialog::warning(tr("Scripts"), tr("Select an available method or enter its NodeId."), this);
             return false;
         }
         if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty())) {
             ui->scripts->setCurrentRow(i);
-            MessageDialog::warning(windowTitle(), tr("Specify a name and a target for node events."), this);
+            MessageDialog::warning(tr("Scripts"), tr("Specify a name and a target for node events."), this);
             return false;
         }
         if (script.enabled && !checkSyntax(script.source)) {
@@ -441,6 +531,8 @@ bool ScriptsDialog::saveDrafts()
     if (_dirty)
         _controller.setScripts(_scripts);
     _dirty = false;
+    setWindowTitle(tr("Scripts"));
+    refreshStatus();
     return true;
 }
 

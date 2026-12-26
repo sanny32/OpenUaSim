@@ -12,7 +12,7 @@
 #include "data/scriptnode.h"
 
 class TreeModel;
-class QSortFilterProxyModel;
+class QTimer;
 namespace Ui {
 class ScriptNodeDialog;
 }
@@ -50,11 +50,15 @@ public:
     QString reference() const;
 
 private:
+    class NodeFilter;
+    void scheduleFilter();
+    void applyFilter();
     void updateSelection();
     void confirm();
 
     Ui::ScriptNodeDialog *ui;
     TreeModel &_tree;
-    QSortFilterProxyModel *_filter = nullptr;
+    NodeFilter *_filter;
+    QTimer *_searchTimer;
     ScriptNodes _targets;
 };

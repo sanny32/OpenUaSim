@@ -53,6 +53,7 @@ private:
     void select(int row);
     void updateDraft();
     void refresh();
+    void refreshStatus();
     void showInformation(const QString &title, const QString &message);
     void add();
     void duplicate();

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <QAction>
+#include <QSortFilterProxyModel>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QTextBlock>
@@ -377,9 +378,16 @@ private slots:
     {
         ScriptNodes nodes;
         nodes.reserve(65000);
+        TreeNode folder;
+        folder.text = "Signals";
+        folder.children.reserve(65000);
         for (int i = 0; i < 65000; ++i) {
-            const auto id = QStringLiteral("ns=1;i=%1").arg(i);
-            nodes.insert(id, { QStringLiteral("Signal %1").arg(i), id });
+            TreeNode signal;
+            signal.kind = TreeNode::Kind::Variable;
+            signal.id = QStringLiteral("ns=1;i=%1").arg(i);
+            signal.text = QStringLiteral("Signal %1").arg(i);
+            folder.children.append(signal);
+            nodes.insert(signal.id, { signal.text, signal.id });
         }
         ScriptNodeCompleter completion(this);
         completion.search(nodes, "gnaL");
@@ -393,6 +401,30 @@ private slots:
         QCOMPARE(completion.completionCount(), 0);
         completion.search(nodes, {});
         QCOMPARE(completion.completionCount(), 0);
+
+        TreeModel tree;
+        tree.setNodes({ folder });
+        ScriptNodeDialog picker(tree, nodes, ScriptNodeDialog::Mode::Variable, nullptr);
+        auto *search = child<QLineEdit>(picker, "searchEdit");
+        auto *view = child<QTreeView>(picker, "nodeTree");
+        auto *ok = child<QDialogButtonBox>(picker, "buttons")->button(QDialogButtonBox::Ok);
+        picker.show();
+        view->setCurrentIndex(view->model()->index(0, 0));
+        search->setText("  nAL 64999  ");
+        QVERIFY(!ok->isEnabled());
+        QTRY_COMPARE(picker.reference(), QStringLiteral("ns=1;i=64999"));
+        QVERIFY(ok->isEnabled());
+        QVERIFY(view->isExpanded(view->currentIndex().parent()));
+        QCOMPARE(view->model()->rowCount(view->currentIndex().parent()), 1);
+        search->setText("absent");
+        QVERIFY(!ok->isEnabled());
+        QTRY_COMPARE(view->model()->rowCount(), 0);
+        QVERIFY(picker.reference().isEmpty());
+        search->setText("I=64998");
+        QTRY_COMPARE(picker.reference(), QStringLiteral("ns=1;i=64998"));
+        search->clear();
+        QCOMPARE(view->model()->rowCount(view->model()->index(0, 0)), 65000);
+        QCOMPARE(picker.reference(), QStringLiteral("ns=1;i=64998"));
     }
 
     ///
@@ -512,6 +544,16 @@ private slots:
         QCOMPARE(tree.rowCount(), 2);
         view->setCurrentIndex(branch);
         QVERIFY(picker->reference().isEmpty());
+        auto *search = child<QLineEdit>(*picker, "searchEdit");
+        search->setText("pressure");
+        QTRY_COMPARE(model->rowCount(), 0);
+        search->setText("reSET");
+        QTRY_COMPARE(picker->reference(), target->text());
+        QCOMPARE(model->rowCount(), 1);
+        search->setText("URN:PLANT");
+        QTRY_COMPARE(picker->reference(), target->text());
+        search->clear();
+        QCOMPARE(model->rowCount(), 2);
         picker->reject();
         checkScriptMessage(dialog, apply, "Applied");
         QCOMPARE(controller.project().scripts.size(), 1);
@@ -564,12 +606,14 @@ private slots:
         QPointer<ScriptNodeDialog> picker = editor->findChild<ScriptNodeDialog *>();
         QVERIFY(picker && picker->isVisible());
         auto *tree = child<QTreeView>(*picker, "nodeTree");
-        QCOMPARE(tree->model(), &model);
+        auto *proxy = qobject_cast<QSortFilterProxyModel *>(tree->model());
+        QVERIFY(proxy);
+        QCOMPARE(proxy->sourceModel(), &model);
         auto *ok = child<QDialogButtonBox>(*picker, "buttons")->button(QDialogButtonBox::Ok);
-        tree->setCurrentIndex(speed.parent());
+        tree->setCurrentIndex(proxy->mapFromSource(speed.parent()));
         QVERIFY(!ok->isEnabled());
-        tree->setCurrentIndex(speed);
-        QVERIFY(ok->isEnabled());
+        QTest::keyClicks(child<QLineEdit>(*picker, "searchEdit"), "motor_01.spe");
+        QTRY_VERIFY(ok->isEnabled());
         QCOMPARE(picker->reference(), QStringLiteral("ns=1;s=Motor_01.Speed"));
         ok->click();
         QTRY_VERIFY(picker.isNull());
@@ -578,9 +622,9 @@ private slots:
         picker = editor->findChild<ScriptNodeDialog *>();
         QVERIFY(picker);
         tree = child<QTreeView>(*picker, "nodeTree");
-        QCOMPARE(tree->currentIndex(), speed);
-        QVERIFY(tree->isExpanded(speed.parent()));
-        tree->setCurrentIndex(speed.parent());
+        QCOMPARE(tree->currentIndex().data(ItemRoles::Id), speed.data(ItemRoles::Id));
+        QVERIFY(tree->isExpanded(tree->currentIndex().parent()));
+        tree->setCurrentIndex(tree->currentIndex().parent());
         picker->reject();
         QTRY_VERIFY(picker.isNull());
         QCOMPARE(field->text(), QStringLiteral("ns=1;s=Motor_01.Speed"));
@@ -591,12 +635,71 @@ private slots:
         picker = editor->findChild<ScriptNodeDialog *>();
         QVERIFY(picker);
         tree = child<QTreeView>(*picker, "nodeTree");
-        tree->setCurrentIndex(speed);
-        emit tree->doubleClicked(speed);
+        child<QLineEdit>(*picker, "searchEdit")->setText("Motor_01.Speed");
+        QTRY_COMPARE(picker->reference(), field->text());
+        emit tree->doubleClicked(tree->currentIndex());
         QTRY_VERIFY(picker.isNull());
         QCOMPARE(child<QLineEdit>(*editor, "nodeBox")->text(), field->text());
         QCOMPARE(page->selectedNodeIds(), initial);
         editor->reject();
+    }
+
+    ///
+    /// \brief Distinguishes live timers, unapplied edits, event wait states and runtime failures.
+    ///
+    void scriptActivity()
+    {
+        ServerController controller;
+        auto project = TestProject::create();
+        project.endpoints.first().port = TestPort::freePort();
+        ScriptDefinition timer;
+        timer.name = "Timer";
+        timer.trigger = ScriptDefinition::Periodic;
+        timer.intervalMs = 50;
+        timer.enabled = true;
+        timer.source = "return 1;";
+        ScriptDefinition event;
+        event.name = "Change";
+        event.enabled = true;
+        event.trigger = ScriptDefinition::OnChange;
+        event.nodeId = "ns=1;s=Tank_01.InletValve";
+        project.scripts = { timer, event };
+        controller.setProject(project);
+        TreeModel tree;
+        ScriptsDialog dialog(controller, tree, {});
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        auto *list = child<QListWidget>(dialog, "scripts");
+        QVERIFY(!dialog.findChild<QLabel *>("scriptStatus"));
+        QVERIFY(!dialog.findChild<QLabel *>("draftStatus"));
+        const auto title = dialog.windowTitle();
+        QVERIFY(!title.contains('*'));
+        auto *enabled = child<QCheckBox>(dialog, "enabledCheck");
+        auto *apply = child<QDialogButtonBox>(dialog, "buttons")->button(QDialogButtonBox::Apply);
+        auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+        const auto geometry = source->geometry();
+        QCOMPARE(list->currentItem()->toolTip(), QStringLiteral("Server stopped"));
+        QVERIFY(controller.start());
+        QTRY_VERIFY(list->currentItem()->toolTip().contains("Last start"));
+        QCOMPARE(ItemRoles::statusFrom(list->item(0)->data(ItemRoles::Status)), StatusKind::Good);
+        list->setCurrentRow(1);
+        QCOMPARE(list->currentItem()->toolTip(), QStringLiteral("Waiting for event"));
+        list->setCurrentRow(0);
+        enabled->setChecked(false);
+        QCOMPARE(dialog.windowTitle(), title + QStringLiteral(" *"));
+        QVERIFY(list->currentItem()->toolTip().contains("Runs"));
+        checkScriptMessage(dialog, apply, "Applied");
+        QCOMPARE(list->currentItem()->toolTip(), QStringLiteral("Disabled"));
+        QCOMPARE(dialog.windowTitle(), title);
+        enabled->setChecked(true);
+        source->setPlainText("throw new Error('test');");
+        checkScriptMessage(dialog, apply, "Applied");
+        QTRY_VERIFY(list->currentItem()->toolTip().startsWith("Stopped on error"));
+        QVERIFY(list->currentItem()->toolTip().contains("Runs: 1 "));
+        QCOMPARE(ItemRoles::statusFrom(list->item(0)->data(ItemRoles::Status)), StatusKind::Error);
+        QCOMPARE(source->geometry(), geometry);
+        controller.stop();
+        QTRY_COMPARE(list->currentItem()->toolTip(), QStringLiteral("Server stopped"));
     }
 
     void appliesEnabledScripts()
@@ -618,6 +721,8 @@ private slots:
         child<QCheckBox>(*dialog, "enabledCheck")->setChecked(true);
         auto *source = child<QPlainTextEdit>(*dialog, "sourceEdit");
         auto *run = child<QPushButton>(*dialog, "runButton");
+        auto *list = child<QListWidget>(*dialog, "scripts");
+        QCOMPARE(list->currentItem()->toolTip(), QStringLiteral("Not applied"));
         const int initialHeight = source->height();
         dialog->resize(dialog->width(), dialog->height() + 120);
         QTRY_VERIFY(source->height() >= initialHeight + 110);
@@ -635,11 +740,14 @@ private slots:
         name->setText("Manual");
         source->setPlainText("const = ;");
         checkScriptMessage(*dialog, apply, {});
+        QCOMPARE(dialog->windowTitle(), QStringLiteral("Scripts *"));
         QVERIFY(controller.project().scripts.isEmpty());
         source->setPlainText("log.info('ok')");
         checkScriptMessage(*dialog, apply, "Applied");
         QCOMPARE(controller.project().scripts.size(), 1);
+        QCOMPARE(list->currentItem()->toolTip(), QStringLiteral("Ready to run"));
         checkScriptMessage(*dialog, run, "Completed. See the event log.");
+        QVERIFY(list->currentItem()->toolTip().startsWith("Completed · Runs: 1"));
         child<QPushButton>(*dialog, "duplicateButton")->click();
         checkScriptMessage(*dialog, apply, "Applied");
         const auto scripts = controller.project().scripts;

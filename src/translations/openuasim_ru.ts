@@ -3678,7 +3678,70 @@
     </message>
 </context>
 <context>
+    <name>ScriptNodeDialog</name>
+    <message>
+        <source>Search by name or NodeId</source>
+        <translation>Поиск по имени или NodeId</translation>
+    </message>
+</context>
+<context>
     <name>ScriptsDialog</name>
+    <message>
+        <source>Stopped on error</source>
+        <translation>Остановлен из-за ошибки</translation>
+    </message>
+    <message>
+        <source>Last run failed</source>
+        <translation>Ошибка последнего запуска</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>Выполняется</translation>
+    </message>
+    <message>
+        <source>Timer active</source>
+        <translation>Таймер активен</translation>
+    </message>
+    <message>
+        <source>Ready to run</source>
+        <translation>Готов к запуску</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Выполнен</translation>
+    </message>
+    <message>
+        <source>Waiting for server start</source>
+        <translation>Ожидает запуска сервера</translation>
+    </message>
+    <message>
+        <source>Waiting for server stop</source>
+        <translation>Ожидает остановки сервера</translation>
+    </message>
+    <message>
+        <source>Waiting for method call</source>
+        <translation>Ожидает вызова метода</translation>
+    </message>
+    <message>
+        <source>Waiting for event</source>
+        <translation>Ожидает события</translation>
+    </message>
+    <message>
+        <source> · Runs: %1 · Last start: %2</source>
+        <translation> · Запусков: %1 · Последний запуск: %2</translation>
+    </message>
+    <message>
+        <source>Not applied</source>
+        <translation>Не применён</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Отключён</translation>
+    </message>
+    <message>
+        <source>Server stopped</source>
+        <translation>Сервер остановлен</translation>
+    </message>
     <message>
         <source>Search methods by name or NodeId</source>
         <translation>Поиск метода по имени или NodeId</translation>

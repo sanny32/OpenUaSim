@@ -36,8 +36,7 @@ void ScriptNodeCompleter::search(const ScriptNodes &nodes, const QString &query)
     constexpr int limit = 50;
     for (auto it = nodes.cbegin(); it != nodes.cend(); ++it) {
         const auto &node = it.value();
-        if (!node.name.contains(query, Qt::CaseInsensitive) && !it.key().contains(query, Qt::CaseInsensitive)
-            && (node.reference == it.key() || !node.reference.contains(query, Qt::CaseInsensitive)))
+        if (!matchesScriptNode(node, it.key(), query))
             continue;
         const auto label = node.name.isEmpty() ? node.reference : node.name + QStringLiteral(" — ") + node.reference;
         auto *item = new QStandardItem(label);

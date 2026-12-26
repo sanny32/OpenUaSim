@@ -17,6 +17,18 @@ struct ScriptNode
     QString reference;
 };
 
+///
+/// \brief Matches a literal substring in either the name or a supported form of the node identifier.
+/// \param node Eligible script target.
+/// \param id NodeId in the server address space.
+/// \param query Search text from the editor or tree picker.
+///
+inline bool matchesScriptNode(const ScriptNode &node, const QString &id, const QString &query)
+{
+    return node.name.contains(query, Qt::CaseInsensitive) || id.contains(query, Qt::CaseInsensitive)
+        || (node.reference != id && node.reference.contains(query, Qt::CaseInsensitive));
+}
+
 /// \brief Script targets keyed by the server NodeId used in the address tree.
 using ScriptNodes = QHash<QString, ScriptNode>;
 
