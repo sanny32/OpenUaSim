@@ -81,6 +81,7 @@ AlarmDialog::AlarmDialog(const VariableInfo &variable, QWidget *parent)
     , _arrayLength(variable.arrayLength)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->variableLabel->setText(tr("Alarm of '%1' (%2)").arg(variable.displayName, variable.dataType));
 
     const bool offNormal = AlarmRules::isOffNormal(variable.dataType);

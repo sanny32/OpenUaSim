@@ -31,5 +31,6 @@ public slots:
     void open() override;
 
 protected:
+    void setupButtonBar(QWidget *contentArea, QWidget *footer);
     void showEvent(QShowEvent *event) override;
 };

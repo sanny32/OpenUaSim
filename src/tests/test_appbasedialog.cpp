@@ -4,12 +4,21 @@
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QLineEdit>
+#include <QLayout>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 
+#include "aboutdialog.h"
 #include "addnodedialog.h"
+#include "apppalette.h"
+#include "methodsourcedialog.h"
+#include "opcuainfodialog.h"
+#include "scriptnodedialog.h"
+#include "scriptsdialog.h"
+#include "server/servercontroller.h"
+#include "treemodel.h"
 #include "alarmdialog.h"
 #include "messagedialog.h"
 #include "renamenodedialog.h"
@@ -42,6 +51,7 @@ private slots:
     void opensAsynchronously();
     void execStillWorks();
     void renameInput();
+    void sharedButtonBars();
 };
 
 ///
@@ -123,6 +133,56 @@ void TestAppBaseDialog::renameInput()
     buttons->button(QDialogButtonBox::Ok)->click();
     QCOMPARE(accepted.count(), 1);
     QCOMPARE(dialog.browseName(), QStringLiteral("Pump"));
+}
+
+///
+/// \brief Checks the action bar against the rendered palette before and after a theme change.
+/// \param dialog Form with standard or custom actions.
+///
+static void checkButtonBar(AppBaseDialog &dialog)
+{
+    auto *content = dialog.findChild<QWidget *>("contentArea", Qt::FindDirectChildrenOnly);
+    auto *footer = dialog.findChild<QWidget *>("footer", Qt::FindDirectChildrenOnly);
+    QVERIFY2(content && footer, dialog.metaObject()->className());
+    QVERIFY(footer->findChild<QPushButton *>());
+    QCOMPARE(footer->layout()->contentsMargins(), QMargins(20, 14, 20, 14));
+    dialog.show();
+    for (bool dark : { false, true }) {
+        dialog.setPalette(AppPalette::build(dark));
+        dialog.layout()->activate();
+        QCOMPARE(footer->width(), dialog.width());
+        QCOMPARE(footer->geometry().bottom(), dialog.rect().bottom());
+        QCOMPARE(content->geometry().bottom() + 1, footer->y());
+        QCOMPARE(content->grab().toImage().pixelColor(2, 2), dialog.palette().color(QPalette::Base));
+        QCOMPARE(footer->grab().toImage().pixelColor(2, 2), dialog.palette().color(QPalette::Window));
+    }
+    dialog.hide();
+}
+
+///
+/// \brief Covers each application dialog, including custom action rows and resizable editors.
+///
+void TestAppBaseDialog::sharedButtonBars()
+{
+    ServerController controller;
+    TreeModel tree;
+    AboutDialog about;
+    AddNodeDialog add({}, {});
+    AlarmDialog alarm(VariableInfo {});
+    MessageDialog message(QStyle::SP_MessageBoxInformation, "Title", "Message");
+    MethodSourceDialog source({}, {}, {});
+    OpcUaInfoDialog info;
+    RenameNodeDialog rename("Motor");
+    ScriptNodeDialog picker(tree, {}, nullptr);
+    ScriptsDialog scripts(controller, tree, {});
+    ServerSettingsDialog settings(ServerSettings {});
+    SubscriptionsDialog subscriptions(SessionInfo {});
+    UsersDialog users(QList<UserAccount> {});
+    ValueDialog value("Value", "123");
+    const QList<AppBaseDialog *> dialogs { &about, &add, &alarm, &message, &source, &info, &rename,
+                                          &picker, &scripts, &settings, &subscriptions, &users, &value };
+    for (auto *dialog : dialogs)
+        checkButtonBar(*dialog);
 }
 
 QTEST_MAIN(TestAppBaseDialog)

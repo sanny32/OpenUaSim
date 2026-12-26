@@ -25,6 +25,7 @@ ScriptNodeDialog::ScriptNodeDialog(TreeModel &tree, const ScriptNodes &targets, 
     , _targets(targets)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->nodeTree->setModel(&tree);
     ViewSetup::installDelegate(ui->nodeTree);
     connect(ui->nodeTree->selectionModel(), &QItemSelectionModel::currentChanged, this, &ScriptNodeDialog::updateSelection);

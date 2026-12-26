@@ -3,12 +3,24 @@
  <class>RenameNodeDialog</class>
  <widget class="QDialog" name="RenameNodeDialog">
   <property name="windowTitle"><string>Rename Node</string></property>
-  <layout class="QVBoxLayout" name="mainLayout">
-   <item><widget class="QLabel" name="nameLabel"/></item>
-   <item><widget class="QLineEdit" name="nameEdit"/></item>
+  <layout class="QVBoxLayout" name="outerLayout">
    <item>
-    <widget class="QDialogButtonBox" name="buttonBox">
-     <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property>
+    <widget class="QWidget" name="contentArea" native="true">
+     <layout class="QVBoxLayout" name="mainLayout">
+      <item><widget class="QLabel" name="nameLabel"/></item>
+      <item><widget class="QLineEdit" name="nameEdit"/></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="footer" native="true">
+     <layout class="QHBoxLayout" name="footerLayout">
+      <item>
+       <widget class="QDialogButtonBox" name="buttonBox">
+        <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
   </layout>

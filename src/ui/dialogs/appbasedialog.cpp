@@ -7,6 +7,7 @@
 ///
 
 #include "appbasedialog.h"
+#include <QLayout>
 
 #ifdef Q_OS_MAC
 #include "macwindowbuttons.h"
@@ -19,6 +20,24 @@
 AppBaseDialog::AppBaseDialog(QWidget *parent)
     : QDialog(parent)
 {
+}
+
+///
+/// \brief Separates the dialog body from its full-width action bar using the current palette.
+/// \param contentArea Form or editor above the buttons.
+/// \param footer Container for standard or custom dialog actions.
+///
+void AppBaseDialog::setupButtonBar(QWidget *contentArea, QWidget *footer)
+{
+    layout()->setContentsMargins(0, 0, 0, 0);
+    layout()->setSpacing(0);
+    contentArea->setBackgroundRole(QPalette::Base);
+    contentArea->setAutoFillBackground(true);
+    footer->setBackgroundRole(QPalette::Window);
+    footer->setAutoFillBackground(true);
+    footer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    footer->layout()->setContentsMargins(20, 14, 20, 14);
+    footer->layout()->setSpacing(10);
 }
 
 ///

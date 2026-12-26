@@ -45,6 +45,7 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, TreeModel &tree, cons
     , _scripts(controller.project().scripts)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->splitter->setSizes({ 200, 660 });
     ui->scripts->setItemDelegate(new ItemDelegate(ui->scripts));
     updateListFont();

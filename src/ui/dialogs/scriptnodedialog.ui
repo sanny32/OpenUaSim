@@ -3,19 +3,31 @@
  <class>ScriptNodeDialog</class>
  <widget class="QDialog" name="ScriptNodeDialog">
   <property name="geometry"><rect><x>0</x><y>0</y><width>540</width><height>460</height></rect></property>
-  <layout class="QVBoxLayout" name="layout">
-   <item><widget class="QTreeView" name="nodeTree">
-    <property name="headerHidden"><bool>true</bool></property>
-    <property name="uniformRowHeights"><bool>true</bool></property>
-    <property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property>
-   </widget></item>
-   <item><widget class="QLineEdit" name="nodeReference">
-    <property name="readOnly"><bool>true</bool></property>
-    <property name="placeholderText"><string notr="true">NodeId</string></property>
-   </widget></item>
-   <item><widget class="QDialogButtonBox" name="buttons">
-    <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property>
-   </widget></item>
+  <layout class="QVBoxLayout" name="outerLayout">
+   <item>
+    <widget class="QWidget" name="contentArea" native="true">
+     <layout class="QVBoxLayout" name="layout">
+      <item><widget class="QTreeView" name="nodeTree">
+       <property name="headerHidden"><bool>true</bool></property>
+       <property name="uniformRowHeights"><bool>true</bool></property>
+       <property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property>
+      </widget></item>
+      <item><widget class="QLineEdit" name="nodeReference">
+       <property name="readOnly"><bool>true</bool></property>
+       <property name="placeholderText"><string notr="true">NodeId</string></property>
+      </widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="footer" native="true">
+     <layout class="QHBoxLayout" name="footerLayout">
+      <item><widget class="QDialogButtonBox" name="buttons">
+       <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property>
+      </widget></item>
+     </layout>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

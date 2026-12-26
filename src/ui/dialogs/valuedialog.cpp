@@ -24,6 +24,7 @@ ValueDialog::ValueDialog(const QString &title, const QString &value, QWidget *pa
     : AppBaseDialog(parent), ui(new Ui::ValueDialog), _value(value)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     setWindowTitle(title);
     ui->valueEdit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     ui->valueEdit->setPlainText(value);

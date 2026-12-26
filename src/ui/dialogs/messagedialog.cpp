@@ -48,8 +48,8 @@ MessageDialog::MessageDialog(QStyle::StandardPixmap icon, const QString &title, 
     : AppBaseDialog(parent), ui(new Ui::MessageDialog), _icon(AppIcons::messageIcon(icon))
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     setWindowTitle(title);
-    ui->contentArea->setBackgroundRole(QPalette::Base);
     QFont font = ui->textLabel->font();
     font.setWeight(QFont::DemiBold);
     font.setPointSizeF(font.pointSizeF() * kTextScale);
