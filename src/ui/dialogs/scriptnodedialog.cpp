@@ -12,21 +12,59 @@
 #include "treemodel.h"
 #include "viewsetup.h"
 #include <QPushButton>
+#include <QSortFilterProxyModel>
+
+namespace {
+
+class MethodFilter final : public QSortFilterProxyModel
+{
+public:
+    ///
+    /// \brief Shares the address tree while limiting leaves to eligible methods.
+    ///
+    MethodFilter(TreeModel &tree, const ScriptNodes &methods, QObject *parent)
+        : QSortFilterProxyModel(parent), _methods(methods)
+    {
+        setSourceModel(&tree);
+    }
+
+protected:
+    ///
+    /// \brief Keeps navigation containers even when they have no callable methods.
+    ///
+    bool filterAcceptsRow(int row, const QModelIndex &parent) const override
+    {
+        const auto node = sourceModel()->index(row, 0, parent);
+        const auto kind = static_cast<TreeNode::Kind>(node.data(ItemRoles::NodeKind).toInt());
+        if (kind == TreeNode::Kind::Folder || kind == TreeNode::Kind::Object)
+            return true;
+        return kind == TreeNode::Kind::Method && _methods.contains(node.data(ItemRoles::Id).toString());
+    }
+
+private:
+    ScriptNodes _methods;
+};
+
+}
 
 ///
 /// \brief Browses the existing address tree with an independent selection.
 /// \param tree Unfiltered model owned by the objects page.
 /// \param targets Eligible nodes for this script field.
+/// \param mode Method selection keeps folders and objects for navigation.
 /// \param parent Script editor.
 ///
-ScriptNodeDialog::ScriptNodeDialog(TreeModel &tree, const ScriptNodes &targets, QWidget *parent)
+ScriptNodeDialog::ScriptNodeDialog(TreeModel &tree, const ScriptNodes &targets, Mode mode, QWidget *parent)
     : AppBaseDialog(parent)
     , ui(new Ui::ScriptNodeDialog)
+    , _tree(tree)
     , _targets(targets)
 {
     ui->setupUi(this);
     setupButtonBar(ui->contentArea, ui->footer);
-    ui->nodeTree->setModel(&tree);
+    if (mode == Mode::Method)
+        _filter = new MethodFilter(tree, targets, this);
+    ui->nodeTree->setModel(_filter ? static_cast<QAbstractItemModel *>(_filter) : &tree);
     ViewSetup::installDelegate(ui->nodeTree);
     connect(ui->nodeTree->selectionModel(), &QItemSelectionModel::currentChanged, this, &ScriptNodeDialog::updateSelection);
     connect(ui->nodeTree, &QTreeView::doubleClicked, this, &ScriptNodeDialog::confirm);
@@ -49,17 +87,9 @@ ScriptNodeDialog::~ScriptNodeDialog()
 ///
 void ScriptNodeDialog::selectNode(const QString &binding)
 {
-    QString id = binding;
-    if (binding.startsWith(QLatin1String("nsu="))) {
-        for (auto it = _targets.cbegin(); it != _targets.cend(); ++it) {
-            if (it->reference == binding) {
-                id = it.key();
-                break;
-            }
-        }
-    }
-    auto *tree = static_cast<TreeModel *>(ui->nodeTree->model());
-    const auto index = _targets.contains(id) ? tree->findById(id) : QModelIndex();
+    auto *tree = ui->nodeTree->model();
+    const auto source = _tree.findById(scriptNodeId(_targets, binding));
+    const auto index = _filter ? _filter->mapFromSource(source) : source;
     if (index.isValid()) {
         ui->nodeTree->setCurrentIndex(index);
         ui->nodeTree->scrollTo(index);

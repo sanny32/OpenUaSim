@@ -3680,6 +3680,14 @@
 <context>
     <name>ScriptsDialog</name>
     <message>
+        <source>Search methods by name or NodeId</source>
+        <translation>Поиск метода по имени или NodeId</translation>
+    </message>
+    <message>
+        <source>Select an available method or enter its NodeId.</source>
+        <translation>Выберите доступный метод или введите его NodeId.</translation>
+    </message>
+    <message>
         <source>Browse address space</source>
         <translation>Обзор адресного пространства</translation>
     </message>

@@ -165,7 +165,12 @@ void ScriptsDialog::updateDraft()
     script.name = ui->nameEdit->text();
     script.description = ui->descriptionEdit->text();
     script.enabled = ui->enabledCheck->isChecked();
-    script.trigger = static_cast<ScriptDefinition::Trigger>(ui->triggerBox->currentIndex());
+    const auto trigger = static_cast<ScriptDefinition::Trigger>(ui->triggerBox->currentIndex());
+    if ((script.trigger == ScriptDefinition::OnCall) != (trigger == ScriptDefinition::OnCall)) {
+        const QSignalBlocker blocker(ui->nodeBox);
+        ui->nodeBox->clear();
+    }
+    script.trigger = trigger;
     script.intervalMs = ui->intervalSpin->value();
     script.nodeId = ui->nodeBox->text().trimmed();
     script.source = source;
@@ -194,6 +199,8 @@ void ScriptsDialog::refresh()
     ui->exportButton->setEnabled(selected);
     ui->intervalSpin->setVisible(ui->triggerBox->currentIndex() == ScriptDefinition::Periodic);
     const bool targeted = ui->triggerBox->currentIndex() >= ScriptDefinition::OnWrite;
+    ui->nodeBox->setPlaceholderText(isMethodField(ui->nodeBox) ? tr("Search methods by name or NodeId")
+                                                              : tr("Search by name or NodeId"));
     ui->nodeBox->setVisible(targeted);
     ui->browseTarget->setVisible(targeted);
     ui->runButton->setEnabled(ui->triggerBox->currentIndex() == ScriptDefinition::Manual
@@ -340,9 +347,11 @@ void ScriptsDialog::browseNodes(QLineEdit *field)
 {
     _searchTimer->stop();
     const auto &targets = targetsFor(field);
-    auto *picker = new ScriptNodeDialog(_tree, targets, this);
+    const bool methods = isMethodField(field);
+    const auto mode = methods ? ScriptNodeDialog::Mode::Method : ScriptNodeDialog::Mode::Variable;
+    auto *picker = new ScriptNodeDialog(_tree, targets, mode, this);
     picker->setAttribute(Qt::WA_DeleteOnClose);
-    picker->setWindowTitle(isMethodField(field) ? tr("Select method") : tr("Select variable"));
+    picker->setWindowTitle(methods ? tr("Select method") : tr("Select variable"));
     picker->selectNode(field->text().trimmed());
     connect(picker, &QDialog::accepted, field, [picker, field] { field->setText(picker->reference()); });
     picker->open();
@@ -414,6 +423,11 @@ bool ScriptsDialog::saveDrafts()
 {
     for (int i = 0; i < _scripts.size(); ++i) {
         const auto &script = _scripts.at(i);
+        if (script.trigger == ScriptDefinition::OnCall && scriptNodeId(_methods, script.nodeId).isEmpty()) {
+            ui->scripts->setCurrentRow(i);
+            MessageDialog::warning(windowTitle(), tr("Select an available method or enter its NodeId."), this);
+            return false;
+        }
         if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty())) {
             ui->scripts->setCurrentRow(i);
             MessageDialog::warning(windowTitle(), tr("Specify a name and a target for node events."), this);

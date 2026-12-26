@@ -420,7 +420,15 @@ private slots:
         TreeNode methodNode;
         methodNode.id = method.nodeId;
         methodNode.kind = TreeNode::Kind::Method;
-        tree.setNodes({ signalNode, methodNode });
+        TreeNode unsupported = methodNode;
+        unsupported.id = "ns=1;s=Reset";
+        TreeNode machine;
+        machine.kind = TreeNode::Kind::Object;
+        machine.id = "ns=1;s=Machine";
+        machine.children = { signalNode, unsupported, methodNode };
+        TreeNode other;
+        other.children = { signalNode };
+        tree.setNodes({ other, machine });
         ScriptsDialog dialog(controller, tree, { { method.nodeId, method } });
         child<QPushButton>(dialog, "addButton")->click();
         auto *field = child<QLineEdit>(dialog, "variables");
@@ -462,6 +470,22 @@ private slots:
         QTRY_VERIFY(popup->isVisible());
         QCOMPARE(popup->model()->index(0, 0).data(Qt::UserRole).toString(), variable.nodeId);
         QTest::keyClick(popup, Qt::Key_Escape);
+        target->setText(variable.nodeId);
+        trigger->setCurrentIndex(ScriptDefinition::OnWrite);
+        QCOMPARE(target->text(), variable.nodeId);
+        trigger->setCurrentIndex(ScriptDefinition::OnCall);
+        QVERIFY(target->text().isEmpty());
+        QVERIFY(target->placeholderText().contains("method"));
+        auto *apply = child<QDialogButtonBox>(dialog, "buttons")->button(QDialogButtonBox::Apply);
+        const QString invalidMethod = "Select an available method or enter its NodeId.";
+        checkScriptMessage(dialog, apply, invalidMethod);
+        target->setText(variable.nodeId);
+        checkScriptMessage(dialog, apply, invalidMethod);
+        QVERIFY(controller.project().scripts.isEmpty());
+        target->setText(method.nodeId);
+        checkScriptMessage(dialog, apply, "Applied");
+        trigger->setCurrentIndex(ScriptDefinition::OnChange);
+        QVERIFY(target->text().isEmpty());
         trigger->setCurrentIndex(ScriptDefinition::OnCall);
         dialog.activateWindow();
         target->setFocus();
@@ -477,13 +501,39 @@ private slots:
         auto *picker = dialog.findChild<ScriptNodeDialog *>();
         QVERIFY(picker);
         QCOMPARE(picker->reference(), target->text());
-        child<QTreeView>(*picker, "nodeTree")->setCurrentIndex(tree.findById(variable.nodeId));
+        auto *view = child<QTreeView>(*picker, "nodeTree");
+        const auto *model = view->model();
+        QCOMPARE(model->rowCount(), 2);
+        QCOMPARE(model->rowCount(model->index(0, 0)), 0);
+        const auto branch = model->index(1, 0);
+        QCOMPARE(branch.data(ItemRoles::Id).toString(), machine.id);
+        QCOMPARE(model->rowCount(branch), 1);
+        QCOMPARE(model->index(0, 0, branch).data(ItemRoles::Id).toString(), method.nodeId);
+        QCOMPARE(tree.rowCount(), 2);
+        view->setCurrentIndex(branch);
         QVERIFY(picker->reference().isEmpty());
         picker->reject();
-        checkScriptMessage(dialog, child<QDialogButtonBox>(dialog, "buttons")->button(QDialogButtonBox::Apply), "Applied");
+        checkScriptMessage(dialog, apply, "Applied");
         QCOMPARE(controller.project().scripts.size(), 1);
         QCOMPARE(controller.project().scripts.first().nodeId, target->text());
         ScriptsDialog reopened(controller, tree, {});
+        QCOMPARE(child<QLineEdit>(reopened, "nodeBox")->text(), target->text());
+        reopened.show();
+        child<QToolButton>(reopened, "browseTarget")->click();
+        QVERIFY(!reopened.findChild<MessageDialog *>());
+        auto *emptyPicker = reopened.findChild<ScriptNodeDialog *>();
+        QVERIFY(emptyPicker && emptyPicker->isVisible());
+        auto *emptyTree = child<QTreeView>(*emptyPicker, "nodeTree");
+        const auto *folders = emptyTree->model();
+        QCOMPARE(folders->rowCount(), 2);
+        for (int row = 0; row < folders->rowCount(); ++row) {
+            const auto folder = folders->index(row, 0);
+            QCOMPARE(folders->rowCount(folder), 0);
+            emptyTree->setCurrentIndex(folder);
+            QVERIFY(emptyPicker->reference().isEmpty());
+            QVERIFY(!child<QDialogButtonBox>(*emptyPicker, "buttons")->button(QDialogButtonBox::Ok)->isEnabled());
+        }
+        emptyPicker->reject();
         QCOMPARE(child<QLineEdit>(reopened, "nodeBox")->text(), target->text());
     }
 
@@ -552,7 +602,9 @@ private slots:
     void appliesEnabledScripts()
     {
         ServerController controller;
-        controller.setProject(TestProject::create());
+        auto config = TestProject::create();
+        config.endpoints.first().port = TestPort::freePort();
+        controller.setProject(config);
         QVERIFY(controller.start());
         MainWindow window;
         window.setController(&controller);

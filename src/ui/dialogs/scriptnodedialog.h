@@ -12,6 +12,7 @@
 #include "data/scriptnode.h"
 
 class TreeModel;
+class QSortFilterProxyModel;
 namespace Ui {
 class ScriptNodeDialog;
 }
@@ -21,13 +22,16 @@ class ScriptNodeDialog : public AppBaseDialog
     Q_OBJECT
 
 public:
+    enum class Mode { Variable, Method };
+
     ///
     /// \brief Browses the existing address tree with an independent selection.
     /// \param tree Unfiltered model owned by the objects page.
     /// \param targets Eligible nodes for this script field.
+    /// \param mode Method selection keeps folders and objects for navigation.
     /// \param parent Script editor.
     ///
-    ScriptNodeDialog(TreeModel &tree, const ScriptNodes &targets, QWidget *parent);
+    ScriptNodeDialog(TreeModel &tree, const ScriptNodes &targets, Mode mode, QWidget *parent);
 
     ///
     /// \brief Releases the generated form.
@@ -50,5 +54,7 @@ private:
     void confirm();
 
     Ui::ScriptNodeDialog *ui;
+    TreeModel &_tree;
+    QSortFilterProxyModel *_filter = nullptr;
     ScriptNodes _targets;
 };

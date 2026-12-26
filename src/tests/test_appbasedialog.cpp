@@ -173,7 +173,7 @@ void TestAppBaseDialog::sharedButtonBars()
     MethodSourceDialog source({}, {}, {});
     OpcUaInfoDialog info;
     RenameNodeDialog rename("Motor");
-    ScriptNodeDialog picker(tree, {}, nullptr);
+    ScriptNodeDialog picker(tree, {}, ScriptNodeDialog::Mode::Variable, nullptr);
     ScriptsDialog scripts(controller, tree, {});
     ServerSettingsDialog settings(ServerSettings {});
     SubscriptionsDialog subscriptions(SessionInfo {});
