@@ -119,6 +119,31 @@ QString messageText(const MessageDialog *dialog)
     return child<QLabel>(*dialog, "textLabel")->text();
 }
 
+///
+/// \brief Checks that a script action leaves the workspace intact while its message opens and closes.
+/// \param dialog Active editor.
+/// \param action Button triggering the notification.
+/// \param expected Expected text, or empty for a runtime-dependent diagnostic.
+///
+void checkScriptMessage(ScriptsDialog &dialog, QPushButton *action, const QString &expected)
+{
+    auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+    const auto size = dialog.size();
+    const auto editor = source->geometry();
+    action->click();
+    QPointer<MessageDialog> box = dialog.findChild<MessageDialog *>();
+    QVERIFY(box && box->isVisible());
+    QVERIFY(!messageText(box).isEmpty());
+    if (!expected.isEmpty())
+        QCOMPARE(messageText(box), expected);
+    QCOMPARE(dialog.size(), size);
+    QCOMPARE(source->geometry(), editor);
+    box->accept();
+    QTRY_VERIFY(box.isNull());
+    QCOMPARE(dialog.size(), size);
+    QCOMPARE(source->geometry(), editor);
+}
+
 MessageDialog *restartOffer(const MainWindow &window)
 {
     auto *box = window.findChild<MessageDialog *>();
@@ -314,7 +339,7 @@ private slots:
             QVERIFY(box && box->isVisible());
             QVERIFY(!messageText(box).isEmpty());
             QCOMPARE(messageText(box) == QStringLiteral("Syntax OK"), valid);
-            QVERIFY(child<QLabel>(dialog, "feedback")->isHidden());
+            QVERIFY(!dialog.findChild<QLabel *>("feedback"));
             QCOMPARE(dialog.size(), size);
             QCOMPARE(source->size(), editorSize);
             box->accept();
@@ -322,6 +347,27 @@ private slots:
             QCOMPARE(dialog.size(), size);
             QCOMPARE(source->size(), editorSize);
         }
+    }
+
+    ///
+    /// \brief A failed run leaves the editor open, and OK closes it without an extra success prompt.
+    ///
+    void scriptRunWhileStopped()
+    {
+        ServerController controller;
+        TreeModel tree;
+        ScriptsDialog dialog(controller, tree, {});
+        child<QPushButton>(dialog, "addButton")->click();
+        child<QCheckBox>(dialog, "enabledCheck")->setChecked(true);
+        child<QPlainTextEdit>(dialog, "sourceEdit")->setPlainText("return 1;");
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        auto *buttons = child<QDialogButtonBox>(dialog, "buttons");
+        checkScriptMessage(dialog, buttons->button(QDialogButtonBox::Apply), "Applied");
+        checkScriptMessage(dialog, child<QPushButton>(dialog, "runButton"), "Start the server first.");
+        buttons->button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        QVERIFY(!dialog.findChild<MessageDialog *>());
     }
 
     ///
@@ -434,7 +480,7 @@ private slots:
         child<QTreeView>(*picker, "nodeTree")->setCurrentIndex(tree.findById(variable.nodeId));
         QVERIFY(picker->reference().isEmpty());
         picker->reject();
-        child<QDialogButtonBox>(dialog, "buttons")->button(QDialogButtonBox::Apply)->click();
+        checkScriptMessage(dialog, child<QDialogButtonBox>(dialog, "buttons")->button(QDialogButtonBox::Apply), "Applied");
         QCOMPARE(controller.project().scripts.size(), 1);
         QCOMPARE(controller.project().scripts.first().nodeId, target->text());
         ScriptsDialog reopened(controller, tree, {});
@@ -519,8 +565,7 @@ private slots:
         child<QPushButton>(*dialog, "addButton")->click();
         child<QCheckBox>(*dialog, "enabledCheck")->setChecked(true);
         auto *source = child<QPlainTextEdit>(*dialog, "sourceEdit");
-        auto *feedback = child<QLabel>(*dialog, "feedback");
-        QVERIFY(feedback->isHidden());
+        auto *run = child<QPushButton>(*dialog, "runButton");
         const int initialHeight = source->height();
         dialog->resize(dialog->width(), dialog->height() + 120);
         QTRY_VERIFY(source->height() >= initialHeight + 110);
@@ -531,21 +576,20 @@ private slots:
         child<QLineEdit>(*dialog, "variables")->setText("ns=1;s=Motor_01.Speed");
         child<QPushButton>(*dialog, "insertButton")->click();
         QVERIFY(source->toPlainText().startsWith("ua.read("));
+        checkScriptMessage(*dialog, run, "Click Apply before running.");
+        auto *name = child<QLineEdit>(*dialog, "nameEdit");
+        name->clear();
+        checkScriptMessage(*dialog, apply, "Specify a name and a target for node events.");
+        name->setText("Manual");
         source->setPlainText("const = ;");
-        apply->click();
+        checkScriptMessage(*dialog, apply, {});
         QVERIFY(controller.project().scripts.isEmpty());
-        QVERIFY(feedback->isHidden());
-        auto *warning = dialog->findChild<MessageDialog *>();
-        QVERIFY(warning && !messageText(warning).isEmpty());
-        warning->accept();
         source->setPlainText("log.info('ok')");
-        QVERIFY(feedback->isHidden());
-        apply->click();
+        checkScriptMessage(*dialog, apply, "Applied");
         QCOMPARE(controller.project().scripts.size(), 1);
-        child<QPushButton>(*dialog, "runButton")->click();
-        QCOMPARE(feedback->text(), QStringLiteral("Completed. See the event log."));
+        checkScriptMessage(*dialog, run, "Completed. See the event log.");
         child<QPushButton>(*dialog, "duplicateButton")->click();
-        apply->click();
+        checkScriptMessage(*dialog, apply, "Applied");
         const auto scripts = controller.project().scripts;
         QCOMPARE(scripts.size(), 2);
         QVERIFY(scripts.first().id != scripts.last().id);

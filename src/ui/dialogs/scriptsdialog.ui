@@ -7,7 +7,7 @@
   <layout class="QVBoxLayout" name="outerLayout">
    <item>
     <widget class="QWidget" name="contentArea" native="true">
-     <layout class="QVBoxLayout" name="layout" stretch="0,1,0">
+     <layout class="QVBoxLayout" name="layout" stretch="0,1">
       <item><layout class="QHBoxLayout" name="commands">
        <item><widget class="QPushButton" name="addButton"><property name="text"><string>New</string></property></widget></item>
        <item><widget class="QPushButton" name="duplicateButton"><property name="text"><string>Duplicate</string></property></widget></item>
@@ -53,7 +53,6 @@
         </layout>
        </widget>
       </widget></item>
-      <item><widget class="QLabel" name="feedback"><property name="visible"><bool>false</bool></property><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget></item>
      </layout>
     </widget>
    </item>

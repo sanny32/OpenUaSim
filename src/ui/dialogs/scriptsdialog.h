@@ -53,7 +53,7 @@ private:
     void select(int row);
     void updateDraft();
     void refresh();
-    void showFeedback(const QString &message);
+    void showInformation(const QString &title, const QString &message);
     void add();
     void duplicate();
     void remove();
@@ -69,9 +69,10 @@ private:
     void complete();
     void insertCompletion(const QString &text);
     void check();
-    void showSyntaxResult(const QString &error);
+    bool checkSyntax(const QString &source);
     void run();
-    bool apply();
+    bool saveDrafts();
+    void apply();
     void finish();
     void modified();
 

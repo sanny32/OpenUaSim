@@ -147,7 +147,6 @@ void ScriptsDialog::select(int row)
     ui->intervalSpin->setValue(script.intervalMs);
     ui->nodeBox->setText(script.nodeId);
     ui->sourceEdit->setPlainText(script.source);
-    showFeedback({});
     refresh();
 }
 
@@ -180,7 +179,6 @@ void ScriptsDialog::updateDraft()
 void ScriptsDialog::modified()
 {
     _dirty = true;
-    showFeedback({});
     refresh();
 }
 
@@ -258,12 +256,12 @@ void ScriptsDialog::importFile()
     if (file.fileName().isEmpty())
         return;
     if (!file.open(QIODevice::ReadOnly)) {
-        showFeedback(file.errorString());
+        MessageDialog::warning(tr("Import script"), file.errorString(), this);
         return;
     }
     const auto bytes = file.readAll();
     if (!bytes.isValidUtf8() || file.error() != QFileDevice::NoError) {
-        showFeedback(tr("Cannot read UTF-8 source."));
+        MessageDialog::warning(tr("Import script"), tr("Cannot read UTF-8 source."), this);
         return;
     }
     ScriptDefinition script;
@@ -283,7 +281,7 @@ void ScriptsDialog::exportFile()
     QSaveFile file(path);
     const auto bytes = ui->sourceEdit->toPlainText().toUtf8();
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-        showFeedback(file.errorString());
+        MessageDialog::warning(tr("Export script"), file.errorString(), this);
 }
 
 ///
@@ -364,21 +362,31 @@ void ScriptsDialog::insertRead()
 ///
 void ScriptsDialog::check()
 {
-    showSyntaxResult(ScriptRuntime::check(ui->sourceEdit->toPlainText()));
+    if (checkSyntax(ui->sourceEdit->toPlainText()))
+        showInformation(tr("Check syntax"), tr("Syntax OK"));
 }
 
 ///
-/// \brief Reports syntax diagnostics without changing the editor layout.
-/// \param error Empty when compilation succeeded.
+/// \brief Reports syntax errors for both explicit checks and draft validation.
+/// \param source JavaScript function body.
+/// \return Whether the draft compiled successfully.
 ///
-void ScriptsDialog::showSyntaxResult(const QString &error)
+bool ScriptsDialog::checkSyntax(const QString &source)
 {
-    const auto title = tr("Check syntax");
-    if (!error.isEmpty()) {
-        MessageDialog::warning(title, error, this);
-        return;
-    }
-    auto *dialog = new MessageDialog(QStyle::SP_MessageBoxInformation, title, tr("Syntax OK"), {}, this);
+    const auto error = ScriptRuntime::check(source);
+    if (!error.isEmpty())
+        MessageDialog::warning(tr("Check syntax"), error, this);
+    return error.isEmpty();
+}
+
+///
+/// \brief Shows a result without changing the editor layout.
+/// \param title Operation that produced the result.
+/// \param message Details for the user.
+///
+void ScriptsDialog::showInformation(const QString &title, const QString &message)
+{
+    auto *dialog = new MessageDialog(QStyle::SP_MessageBoxInformation, title, message, {}, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
 }
@@ -389,39 +397,46 @@ void ScriptsDialog::showSyntaxResult(const QString &error)
 void ScriptsDialog::run()
 {
     if (_dirty) {
-        showFeedback(tr("Click Apply before running."));
+        MessageDialog::warning(tr("Run"), tr("Click Apply before running."), this);
         return;
     }
     const auto error = _controller.runScript(_scripts.at(ui->scripts->currentRow()).id);
-    showFeedback(error.isEmpty() ? tr("Completed. See the event log.") : error);
+    if (error.isEmpty())
+        showInformation(tr("Run"), tr("Completed. See the event log."));
+    else
+        MessageDialog::warning(tr("Run"), error, this);
 }
 
 ///
 /// \brief Validates all drafts before replacing any active bindings.
 ///
-bool ScriptsDialog::apply()
+bool ScriptsDialog::saveDrafts()
 {
     for (int i = 0; i < _scripts.size(); ++i) {
         const auto &script = _scripts.at(i);
         if (script.name.trimmed().isEmpty() || (script.trigger >= ScriptDefinition::OnWrite && script.nodeId.isEmpty())) {
             ui->scripts->setCurrentRow(i);
-            showFeedback(tr("Specify a name and a target for node events."));
+            MessageDialog::warning(windowTitle(), tr("Specify a name and a target for node events."), this);
             return false;
         }
-        if (!script.enabled)
-            continue;
-        const auto error = ScriptRuntime::check(script.source);
-        if (!error.isEmpty()) {
+        if (script.enabled && !checkSyntax(script.source)) {
             ui->scripts->setCurrentRow(i);
-            showSyntaxResult(error);
             return false;
         }
     }
     if (_dirty)
         _controller.setScripts(_scripts);
     _dirty = false;
-    showFeedback(tr("Applied"));
     return true;
+}
+
+///
+/// \brief Confirms explicit application while keeping the editor open.
+///
+void ScriptsDialog::apply()
+{
+    if (saveDrafts())
+        showInformation(windowTitle(), tr("Applied"));
 }
 
 ///
@@ -429,7 +444,7 @@ bool ScriptsDialog::apply()
 ///
 void ScriptsDialog::finish()
 {
-    if (apply())
+    if (saveDrafts())
         accept();
 }
 
@@ -455,15 +470,6 @@ void ScriptsDialog::insertCompletion(const QString &text)
     if (text.endsWith("()"))
         cursor.movePosition(QTextCursor::Left);
     ui->sourceEdit->setTextCursor(cursor);
-}
-
-///
-/// \brief Reserves space below the editor only while a diagnostic is visible.
-///
-void ScriptsDialog::showFeedback(const QString &message)
-{
-    ui->feedback->setText(message);
-    ui->feedback->setVisible(!message.isEmpty());
 }
 
 ///
