@@ -4,7 +4,7 @@
  <widget class="QDialog" name="ScriptsDialog">
   <property name="windowTitle"><string>Scripts</string></property>
   <property name="geometry"><rect><x>0</x><y>0</y><width>880</width><height>580</height></rect></property>
-  <layout class="QVBoxLayout" name="layout">
+  <layout class="QVBoxLayout" name="layout" stretch="0,1,0,0,0">
    <item><layout class="QHBoxLayout" name="commands">
     <item><widget class="QPushButton" name="addButton"><property name="text"><string>New</string></property></widget></item>
     <item><widget class="QPushButton" name="duplicateButton"><property name="text"><string>Duplicate</string></property></widget></item>
@@ -40,7 +40,7 @@
      </layout>
     </widget>
    </widget></item>
-   <item><widget class="QLabel" name="feedback"><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget></item>
+   <item><widget class="QLabel" name="feedback"><property name="visible"><bool>false</bool></property><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget></item>
    <item><widget class="QCheckBox" name="trustCheck"><property name="text"><string>I trust all scripts in this project. Allow execution for this session.</string></property></widget></item>
    <item><widget class="QDialogButtonBox" name="buttons"><property name="standardButtons"><set>QDialogButtonBox::Apply|QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property></widget></item>
   </layout>

@@ -138,7 +138,7 @@ void ScriptsDialog::select(int row)
     ui->intervalSpin->setValue(script.intervalMs);
     ui->nodeBox->setCurrentText(script.nodeId);
     ui->sourceEdit->setPlainText(script.source);
-    ui->feedback->clear();
+    showFeedback({});
     refresh();
 }
 
@@ -169,7 +169,7 @@ void ScriptsDialog::modified()
 {
     _dirty = true;
     ui->trustCheck->setChecked(false);
-    ui->feedback->clear();
+    showFeedback({});
     refresh();
 }
 
@@ -246,12 +246,12 @@ void ScriptsDialog::importFile()
     if (file.fileName().isEmpty())
         return;
     if (!file.open(QIODevice::ReadOnly)) {
-        ui->feedback->setText(file.errorString());
+        showFeedback(file.errorString());
         return;
     }
     const auto bytes = file.readAll();
     if (!bytes.isValidUtf8() || file.error() != QFileDevice::NoError) {
-        ui->feedback->setText(tr("Cannot read UTF-8 source."));
+        showFeedback(tr("Cannot read UTF-8 source."));
         return;
     }
     ScriptDefinition script;
@@ -271,7 +271,7 @@ void ScriptsDialog::exportFile()
     QSaveFile file(path);
     const auto bytes = ui->sourceEdit->toPlainText().toUtf8();
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-        ui->feedback->setText(file.errorString());
+        showFeedback(file.errorString());
 }
 
 ///
@@ -289,7 +289,7 @@ void ScriptsDialog::insertRead()
 void ScriptsDialog::check()
 {
     const auto error = ScriptRuntime::check(ui->sourceEdit->toPlainText());
-    ui->feedback->setText(error.isEmpty() ? tr("Syntax OK") : error);
+    showFeedback(error.isEmpty() ? tr("Syntax OK") : error);
 }
 
 ///
@@ -298,11 +298,11 @@ void ScriptsDialog::check()
 void ScriptsDialog::run()
 {
     if (_dirty || !ui->trustCheck->isChecked() || !_controller.scriptsAllowed()) {
-        ui->feedback->setText(tr("Allow execution and click Apply before running."));
+        showFeedback(tr("Allow execution and click Apply before running."));
         return;
     }
     const auto error = _controller.runScript(_scripts.at(ui->scripts->currentRow()).id);
-    ui->feedback->setText(error.isEmpty() ? tr("Completed. See the event log.") : error);
+    showFeedback(error.isEmpty() ? tr("Completed. See the event log.") : error);
 }
 
 ///
@@ -319,7 +319,7 @@ bool ScriptsDialog::apply()
             error = ScriptRuntime::check(script.source);
         if (!error.isEmpty()) {
             ui->scripts->setCurrentRow(i);
-            ui->feedback->setText(error);
+            showFeedback(error);
             return false;
         }
     }
@@ -328,7 +328,7 @@ bool ScriptsDialog::apply()
     _dirty = false;
     if (_controller.scriptsAllowed() != ui->trustCheck->isChecked())
         _controller.allowScripts(ui->trustCheck->isChecked());
-    ui->feedback->setText(tr("Applied"));
+    showFeedback(tr("Applied"));
     return true;
 }
 
@@ -363,4 +363,13 @@ void ScriptsDialog::insertCompletion(const QString &text)
     if (text.endsWith("()"))
         cursor.movePosition(QTextCursor::Left);
     ui->sourceEdit->setTextCursor(cursor);
+}
+
+///
+/// \brief Reserves space below the editor only while a diagnostic is visible.
+///
+void ScriptsDialog::showFeedback(const QString &message)
+{
+    ui->feedback->setText(message);
+    ui->feedback->setVisible(!message.isEmpty());
 }

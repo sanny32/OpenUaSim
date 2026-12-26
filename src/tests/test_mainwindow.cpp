@@ -112,6 +112,11 @@ private slots:
         child<QPushButton>(*dialog, "addButton")->click();
         child<QCheckBox>(*dialog, "enabledCheck")->setChecked(true);
         auto *source = child<QPlainTextEdit>(*dialog, "sourceEdit");
+        auto *feedback = child<QLabel>(*dialog, "feedback");
+        QVERIFY(feedback->isHidden());
+        const int initialHeight = source->height();
+        dialog->resize(dialog->width(), dialog->height() + 120);
+        QTRY_VERIFY(source->height() >= initialHeight + 110);
         auto *completion = dialog->findChild<QCompleter *>();
         QVERIFY(completion);
         completion->setCompletionPrefix("ua.w");
@@ -121,7 +126,10 @@ private slots:
         source->setPlainText("const = ;");
         apply->click();
         QVERIFY(controller.project().scripts.isEmpty());
+        QVERIFY(!feedback->isHidden());
+        QVERIFY(!feedback->text().isEmpty());
         source->setPlainText("log.info('ok')");
+        QVERIFY(feedback->isHidden());
         apply->click();
         QCOMPARE(controller.project().scripts.size(), 1);
         QVERIFY(!controller.scriptsAllowed());

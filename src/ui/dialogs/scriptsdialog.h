@@ -36,6 +36,7 @@ private:
     void select(int row);
     void updateDraft();
     void refresh();
+    void showFeedback(const QString &message);
     void add();
     void duplicate();
     void remove();
