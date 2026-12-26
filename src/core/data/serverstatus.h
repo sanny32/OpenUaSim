@@ -13,6 +13,19 @@
 #include <QStringList>
 
 ///
+/// \brief Project script count and current activity grouped by the last execution state.
+///
+struct ScriptSummary
+{
+    int total = 0;
+    int periodic = 0;
+    int waiting = 0;
+    int ready = 0;
+    int completed = 0;
+    int failed = 0;
+};
+
+///
 /// \brief Summary of the server state shown on the status page and status bar.
 ///
 struct ServerStatus
@@ -40,4 +53,5 @@ struct ServerStatus
     /// \brief Status code name of the last registration answer, "Good" when registered; empty while stopped or
     ///        before the first answer.
     QString discoveryStatus;
+    ScriptSummary scripts;
 };

@@ -2870,6 +2870,42 @@
 <context>
     <name>StatusPage</name>
     <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>No scripts</source>
+        <translation>Нет скриптов</translation>
+    </message>
+    <message>
+        <source>Server stopped</source>
+        <translation>Сервер остановлен</translation>
+    </message>
+    <message>
+        <source>All disabled</source>
+        <translation>Все отключены</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>С ошибкой: %1</translation>
+    </message>
+    <message>
+        <source>Active timers: %1</source>
+        <translation>Активные таймеры: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for events: %1</source>
+        <translation>Ожидают события: %1</translation>
+    </message>
+    <message>
+        <source>Ready to run: %1</source>
+        <translation>Готовы к запуску: %1</translation>
+    </message>
+    <message>
+        <source>Completed: %1</source>
+        <translation>Выполнено: %1</translation>
+    </message>
+    <message>
         <source>Copy endpoint address</source>
         <translation>Копировать адрес конечной точки</translation>
     </message>

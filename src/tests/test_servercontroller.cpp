@@ -67,13 +67,22 @@ private slots:
         auto *manager = controller.addressSpace().scriptManager();
         QCOMPARE(manager->statuses().value(config.scripts.first().id).runs, 1u);
         QCOMPARE(manager->statuses().value(script.id).runs, 0u);
+        const auto initial = controller.status().scripts;
+        QCOMPARE(initial.total, 3);
+        QCOMPARE(initial.completed, 1);
+        QCOMPARE(initial.ready, 1);
+        QCOMPARE(initial.waiting, 1);
         QVERIFY(controller.runScript(script.id).isEmpty());
         QCOMPARE(manager->statuses().value(script.id).runs, 1u);
+        QCOMPARE(controller.status().scripts.completed, 2);
+        QCOMPARE(controller.status().scripts.ready, 0);
         QVERIFY(logContains(controller.log(), LogEntry::Category::Server, "Valve: manual"));
         QVERIFY(controller.restart());
         QVERIFY(controller.addressSpace().value(valve).toBool());
         controller.stop();
         QVERIFY(manager->statuses().isEmpty());
+        QCOMPARE(controller.status().scripts.total, 3);
+        QCOMPARE(controller.status().scripts.completed, 0);
         QVERIFY(!controller.addressSpace().value(valve).toBool());
         QVERIFY(!controller.runScript(script.id).isEmpty());
     }
@@ -149,6 +158,38 @@ private slots:
         controller.setScripts({});
         QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
         QVERIFY(controller.addressSpace().value(script.nodeId).toBool());
+    }
+
+    ///
+    /// \brief A failed timer stops contributing to the active count while other timers keep running.
+    ///
+    void scriptOverview()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition timer;
+        timer.name = "Active";
+        timer.trigger = ScriptDefinition::Periodic;
+        timer.enabled = true;
+        timer.intervalMs = 1000;
+        timer.source = "return 1;";
+        ScriptDefinition failing = timer;
+        failing.id = QUuid::createUuid();
+        failing.name = "Failing";
+        failing.source = "throw new Error('test')";
+        failing.intervalMs = 20;
+        config.scripts = { timer, failing };
+        controller.setProject(config);
+        QVERIFY(controller.start());
+        QTRY_COMPARE(controller.status().scripts.failed, 1);
+        QCOMPARE(controller.status().scripts.periodic, 1);
+        QCOMPARE(controller.snapshot().status.scripts.failed, 1);
+        controller.setScripts({ timer });
+        QCOMPARE(controller.status().scripts.failed, 0);
+        QCOMPARE(controller.status().scripts.periodic, 1);
+        controller.setScripts({});
+        QCOMPARE(controller.status().scripts.total, 0);
+        QCOMPARE(controller.status().scripts.periodic, 0);
     }
 
     void setProjectBuildsNodes();

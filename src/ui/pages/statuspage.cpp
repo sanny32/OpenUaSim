@@ -53,6 +53,41 @@ void StatusPage::setStatus(const ServerStatus &status)
     ui->namespacesValue->setNum(status.namespaces);
     ui->clientsValue->setNum(status.clientsConnected);
     showDiscovery(status);
+    showScripts(status);
+}
+
+///
+/// \brief Highlights failures even when other scripts are still active.
+/// \param status Latest server and script activity snapshot.
+///
+void StatusPage::showScripts(const ServerStatus &status)
+{
+    const auto &scripts = status.scripts;
+    if (!scripts.total || !status.running) {
+        ui->scriptsIndicator->setStatus(StatusKind::Inactive, scripts.total ? tr("Server stopped") : tr("No scripts"));
+        return;
+    }
+
+    QStringList parts;
+    if (scripts.failed)
+        parts << tr("Failed: %1").arg(scripts.failed);
+    if (scripts.periodic)
+        parts << tr("Active timers: %1").arg(scripts.periodic);
+    if (scripts.waiting)
+        parts << tr("Waiting for events: %1").arg(scripts.waiting);
+    if (scripts.ready)
+        parts << tr("Ready to run: %1").arg(scripts.ready);
+    if (scripts.completed)
+        parts << tr("Completed: %1").arg(scripts.completed);
+
+    StatusKind kind = StatusKind::Inactive;
+    if (scripts.failed)
+        kind = StatusKind::Error;
+    else if (scripts.periodic)
+        kind = StatusKind::Good;
+    else if (scripts.waiting || scripts.ready)
+        kind = StatusKind::Info;
+    ui->scriptsIndicator->setStatus(kind, parts.isEmpty() ? tr("All disabled") : parts.join(QStringLiteral(" · ")));
 }
 
 ///

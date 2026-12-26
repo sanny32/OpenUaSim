@@ -225,6 +225,7 @@ private slots:
     void variableActionsScrollWithProperties_data();
     void variableActionsScrollWithProperties();
     void statusPage();
+    void scriptOverview();
     void statusPageCopiesEndpoint();
     void statusPageCopyButtonFollowsAddress_data();
     void statusPageCopyButtonFollowsAddress();
@@ -431,6 +432,42 @@ void TestPages::statusPage()
 }
 
 ///
+/// \brief Distinguishes inactive projects, waiting handlers and timers with partial failures.
+///
+void TestPages::scriptOverview()
+{
+    StatusPage page;
+    auto *indicator = child<StatusIndicator>(page, "scriptsIndicator");
+    ServerStatus status;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("No scripts"));
+    status.scripts.total = 6;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("Server stopped"));
+    status.running = true;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("All disabled"));
+    QCOMPARE(indicator->status(), StatusKind::Inactive);
+    status.scripts.waiting = 1;
+    status.scripts.ready = 2;
+    status.scripts.completed = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Info);
+    QCOMPARE(indicator->text(), QStringLiteral("Waiting for events: 1 · Ready to run: 2 · Completed: 1"));
+    status.scripts.periodic = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Good);
+    status.scripts.failed = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Error);
+    QVERIFY(indicator->text().startsWith("Failed: 1 · Active timers: 1"));
+    status.running = false;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Inactive);
+    QCOMPARE(indicator->text(), QStringLiteral("Server stopped"));
+}
+
+///
 /// \brief Copies the current endpoint in full and disables copying when it is absent.
 ///
 void TestPages::statusPageCopiesEndpoint()
@@ -550,6 +587,8 @@ void TestPages::statusPageShowsBranding()
     QCoreApplication::processEvents();
     QCOMPARE(name->text(), QStringLiteral("OpenUaSim"));
     QCOMPARE(description->text(), QStringLiteral("Сервер симуляции OPC UA"));
+    QCOMPARE(child<QLabel>(page, "scriptsLabel")->text(), QStringLiteral("Скрипты"));
+    QCOMPARE(child<StatusIndicator>(page, "scriptsIndicator")->text(), QStringLiteral("Нет скриптов"));
     AppLanguage::apply(*qApp, AppLanguage::Language::English);
     QCoreApplication::processEvents();
     QCOMPARE(name->text(), QStringLiteral("OpenUaSim"));

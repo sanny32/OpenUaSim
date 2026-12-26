@@ -46,6 +46,7 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    void showScripts(const ServerStatus &status);
     void showDiscovery(const ServerStatus &status);
     void setDiscovery(StatusKind kind, const QString &iconName, const QString &text);
 
