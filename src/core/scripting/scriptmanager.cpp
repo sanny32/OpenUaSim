@@ -8,6 +8,10 @@
 
 #include "scriptmanager.h"
 #include "server/addressspace.h"
+#include "data/methodinfo.h"
+#include "project/methodstatuses.h"
+#include "simulation/valuecast.h"
+#include <QUaServer>
 #include "server/logmapper.h"
 #include <QScopedValueRollback>
 #include <QtConcurrentRun>
@@ -204,4 +208,62 @@ QString ScriptManager::publish(Binding &binding, const ScriptRuntime::Result &re
 void ScriptManager::log(const Binding &binding, LogEntry::Level level, const QString &message)
 {
     emit logged(LogMapper::entry(level, LogEntry::Category::Server, binding.script.name + ": " + message));
+}
+
+///
+/// \brief Answers a bound method or leaves the declarative scenario in control.
+///
+std::optional<quint32> ScriptManager::call(const MethodInfo &method, const QVariantList &inputs, QVariantList &outputs, QString &error)
+{
+    Binding *handler = nullptr;
+    for (auto &binding : _bindings) {
+        if (binding.script.trigger != ScriptDefinition::OnCall
+            || _space->scriptTarget(binding.script.nodeId) != method.nodeId)
+            continue;
+        if (handler) {
+            error = tr("Multiple scripts handle this method.");
+            return UA_STATUSCODE_BADCONFIGURATIONERROR;
+        }
+        handler = &binding;
+    }
+    if (!handler)
+        return std::nullopt;
+
+    auto event = context(*handler);
+    event.inputs = inputs;
+    const auto result = ScriptRuntime::run(handler->script.source, event);
+    if (!result.error.isEmpty()) {
+        error = result.error;
+        log(*handler, LogEntry::Level::Error, error);
+        return UA_STATUSCODE_BADINTERNALERROR;
+    }
+    const auto response = result.response.toMap();
+    quint32 status = UA_STATUSCODE_GOOD;
+    if (response.contains("status") && !MethodStatuses::fromName(response.value("status").toString(), status)) {
+        error = tr("Unknown method status.");
+        return UA_STATUSCODE_BADCONFIGURATIONERROR;
+    }
+    if (status & 0x80000000u)
+        return status;
+    const auto values = response.value("outputs").toList();
+    if (values.size() != method.outputs.size()) {
+        error = tr("Script output count does not match the method signature.");
+        return UA_STATUSCODE_BADTYPEMISMATCH;
+    }
+    QVariantList typed;
+    for (int i = 0; i < values.size(); ++i) {
+        const auto &argument = method.outputs.at(i);
+        const auto value = ValueCast::fromText(values.at(i).toString(), argument.valueType);
+        if (argument.array || !value.isValid() || values.at(i).isNull() || ValueCast::isArray(values.at(i))
+            || values.at(i).typeId() == QMetaType::QVariantMap) {
+            error = tr("Invalid scalar output for %1").arg(argument.name);
+            return UA_STATUSCODE_BADTYPEMISMATCH;
+        }
+        typed.append(value);
+    }
+    error = publish(*handler, result);
+    if (!error.isEmpty())
+        return UA_STATUSCODE_BADCONFIGURATIONERROR;
+    outputs = typed;
+    return status;
 }

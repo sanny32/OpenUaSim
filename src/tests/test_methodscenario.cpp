@@ -89,6 +89,39 @@ class TestMethodScenario : public QObject
 {
     Q_OBJECT
 private slots:
+    void scriptOverridesScenarioOnlyWithPermission()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition script;
+        script.enabled = true;
+        script.name = "Run";
+        script.trigger = ScriptDefinition::OnCall;
+        script.nodeId = "ns=1;s=Run";
+        script.source = R"(
+            ua.write('ns=1;s=A', inputs[0]);
+            if (inputs[0] < 0) return {status: 'BadOutOfRange'};
+            if (inputs[0] === 0) return {outputs: []};
+            return {outputs: [inputs[0] * 2, ua.read('ns=1;s=A')]};
+        )";
+        config.scripts.append(script);
+        controller.setProject(config);
+        QVERIFY(controller.start());
+        UaTestClient client;
+        QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
+        const QString object = "ns=1;s=Machine";
+        QVariantList outputs;
+        QCOMPARE(client.callMethod(object, script.nodeId, { 3.0 }, outputs), UA_STATUSCODE_GOOD);
+        QCOMPARE(outputs, (QVariantList { 3.0, 1.0 }));
+        outputs.clear();
+        controller.allowScripts(true);
+        QCOMPARE(client.callMethod(object, script.nodeId, { 3.0 }, outputs), UA_STATUSCODE_GOOD);
+        QCOMPARE(outputs, (QVariantList { 6.0, 3.0 }));
+        QCOMPARE(client.callMethod(object, script.nodeId, { -1.0 }, outputs), UA_STATUSCODE_BADOUTOFRANGE);
+        QCOMPARE(client.callMethod(object, script.nodeId, { 0.0 }, outputs), UA_STATUSCODE_BADTYPEMISMATCH);
+        QCOMPARE(controller.addressSpace().value("ns=1;s=A").toDouble(), 3.0);
+    }
+
     void projectMethodExecutesAssignmentsInOrder();
     void importedMethodSourcesReachClients();
     void brokenImportedScenarioReturnsErrorAfterLoad();
@@ -328,7 +361,7 @@ void TestMethodScenario::legacyFormat2ResponsesStillLoad()
     QVERIFY2(loaded.ok(), qPrintable(loaded.error));
     QVERIFY(loaded.project.modelMethods.first().response == response);
     QCOMPARE(QJsonDocument::fromJson(ProjectFile::toJson(loaded.project)).object()
-                 .value(QStringLiteral("formatVersion")).toInt(), 3);
+                 .value(QStringLiteral("formatVersion")).toInt(), ProjectFile::kFormatVersion);
 }
 
 void TestMethodScenario::invalidStoredScenarioIsRejected()

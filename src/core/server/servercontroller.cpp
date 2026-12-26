@@ -52,6 +52,7 @@ ServerController::ServerController(QObject *parent)
     connect(&_server, &SimServer::sessionsChanged, this, &ServerController::sessionsChanged);
     connect(&_server, &SimServer::startFailed, this, &ServerController::startFailed);
     connect(&_server, &SimServer::startWarning, this, &ServerController::startWarning);
+    _addressSpace.setScriptManager(&_scripts);
     connect(&_scripts, &ScriptManager::valuesChanged, this, &ServerController::valuesChanged);
     connect(&_scripts, &ScriptManager::logged, this, &ServerController::appendLog);
     connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::valuesChanged);

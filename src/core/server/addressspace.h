@@ -26,6 +26,7 @@ class QUaBaseDataVariable;
 class QUaBaseVariable;
 class QUaNode;
 class QUaServer;
+class ScriptManager;
 
 ///
 /// \brief Builds project nodes in a QUaServer and gives access to their variables by node id.
@@ -35,6 +36,16 @@ class AddressSpace : public QObject, public ValueSink
     Q_OBJECT
 
 public:
+    ///
+    /// \brief Returns the dispatcher for project and imported methods.
+    ///
+    ScriptManager *scriptManager() const;
+
+    ///
+    /// \brief Registers the optional method script dispatcher.
+    ///
+    void setScriptManager(ScriptManager *manager);
+
     ///
     /// \brief Checks a script assignment before any writes are published.
     ///
@@ -288,6 +299,7 @@ private:
 
     void applyIcon(const QString &nodeId, QUaBaseDataVariable &variable, const QString &icon);
 
+    ScriptManager *_scripts = nullptr;
     QUaServer *_server;
     QHash<QString, MethodResponse> _methodResponses;
     IconImages _iconImages;

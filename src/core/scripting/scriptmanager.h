@@ -11,6 +11,9 @@
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QTimer>
+#include <optional>
+
+struct MethodInfo;
 #include "data/logentry.h"
 #include "data/scriptdefinition.h"
 #include "scriptruntime.h"
@@ -22,6 +25,11 @@ class ScriptManager : public QObject
     Q_OBJECT
 
 public:
+    ///
+    /// \brief Answers a bound method or leaves the declarative scenario in control.
+    ///
+    std::optional<quint32> call(const MethodInfo &method, const QVariantList &inputs, QVariantList &outputs, QString &error);
+
     ///
     /// \brief Observes writes to managed variables while execution is allowed.
     ///

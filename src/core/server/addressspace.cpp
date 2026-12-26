@@ -951,3 +951,19 @@ QVariant AddressSpace::scriptValue(const QString &nodeId, const QVariant &input)
         return {};
     return ValueCast::fromText(input.toString(), _shapes.value(nodeId).dataType);
 }
+
+///
+/// \brief Registers the optional method script dispatcher.
+///
+void AddressSpace::setScriptManager(ScriptManager *manager)
+{
+    _scripts = manager;
+}
+
+///
+/// \brief Returns the dispatcher for project and imported methods.
+///
+ScriptManager *AddressSpace::scriptManager() const
+{
+    return _scripts;
+}
