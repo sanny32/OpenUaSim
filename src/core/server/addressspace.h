@@ -36,6 +36,21 @@ class AddressSpace : public QObject, public ValueSink
 
 public:
     ///
+    /// \brief Checks a script assignment before any writes are published.
+    ///
+    QVariant scriptValue(const QString &nodeId, const QVariant &input) const;
+
+    ///
+    /// \brief Resolves imported script bindings after namespace registration.
+    ///
+    QString scriptTarget(const QString &reference) const;
+
+    ///
+    /// \brief Returns portable script keys for managed scalar variables.
+    ///
+    QVariantMap scriptValues() const;
+
+    ///
     /// \brief How the values of a built variable are typed and reported.
     ///
     struct VariableShape
@@ -211,6 +226,11 @@ public:
     QList<PropertyInfo> properties(const QString &nodeId) const;
 
 signals:
+    ///
+    /// \brief Reports server and client writes for script bindings.
+    ///
+    void variableWritten(const QString &nodeId, const QVariant &value, bool client);
+
     ///
     /// \brief Announces a value written by an OPC UA client.
     /// \param nodeId Variable node id.

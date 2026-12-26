@@ -42,6 +42,7 @@ ServerController::ServerController(QObject *parent)
     : QObject(parent)
     , _addressSpace(_server.uaServer())
     , _engine(&_addressSpace)
+    , _scripts(&_addressSpace)
     , _nodeSets(_server)
     , _methods(_server.uaServer(), &_addressSpace)
     , _pki(_server)
@@ -51,6 +52,8 @@ ServerController::ServerController(QObject *parent)
     connect(&_server, &SimServer::sessionsChanged, this, &ServerController::sessionsChanged);
     connect(&_server, &SimServer::startFailed, this, &ServerController::startFailed);
     connect(&_server, &SimServer::startWarning, this, &ServerController::startWarning);
+    connect(&_scripts, &ScriptManager::valuesChanged, this, &ServerController::valuesChanged);
+    connect(&_scripts, &ScriptManager::logged, this, &ServerController::appendLog);
     connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::valuesChanged);
     connect(&_addressSpace, &AddressSpace::valueWrittenByClient, this, &ServerController::handleClientWrite);
     connect(&_addressSpace, &AddressSpace::qualityChanged, this, &ServerController::variableQualityChanged);
@@ -73,8 +76,7 @@ ServerController::~ServerController()
 {
     if (_importThread)
         _importThread->wait();
-    _engine.stop();
-    _server.stop();
+    stop();
 }
 
 ///
@@ -97,6 +99,8 @@ void ServerController::transferToThread(QThread *target)
 ///
 void ServerController::setProject(const ProjectConfig &project)
 {
+    _scripts.reset();
+    _scriptsAllowed = false;
     _project = project;
     ProjectNodes::assignMissingNodeIds(_project.nodes);
     const QStringList loaded = _nodeSets.loaded();
@@ -220,6 +224,7 @@ void ServerController::importNodeSetAsync(const QString &fileName)
 ///
 void ServerController::moveRuntimeTo(QThread *target)
 {
+    _scripts.moveToThread(target);
     _engine.moveToThread(target);
     _addressSpace.moveToThread(target);
     _methods.moveToThread(target);
@@ -951,6 +956,8 @@ bool ServerController::start()
     if (!_server.start(_project))
         return false;
     _engine.start();
+    if (_scriptsAllowed)
+        _scripts.activate(_project.scripts, true);
     setRestartRequired(false);
     return true;
 }
@@ -960,6 +967,7 @@ bool ServerController::start()
 ///
 void ServerController::stop()
 {
+    _scripts.stop();
     _engine.stop();
     _server.stop();
     setRestartRequired(false);
@@ -1122,4 +1130,44 @@ void ServerController::handleClientWrite(const QString &nodeId, const QVariant &
     appendLog(LogMapper::entry(LogEntry::Level::Info, LogEntry::Category::DataChanges,
                                tr("Client wrote %1 to %2").arg(Formatting::value(value), nodeId)));
     emit valuesChanged({ { nodeId, value } });
+}
+
+///
+/// \brief Replaces script definitions and revokes execution permission.
+///
+void ServerController::setScripts(const QList<ScriptDefinition> &scripts)
+{
+    _scripts.reset();
+    _scriptsAllowed = false;
+    _project.scripts = scripts;
+    emit projectEdited();
+}
+
+///
+/// \brief Grants or revokes execution for the current project in this session.
+///
+void ServerController::allowScripts(bool allowed)
+{
+    _scriptsAllowed = allowed;
+    _scripts.reset();
+    if (allowed && isRunning())
+        _scripts.activate(_project.scripts, false);
+}
+
+///
+/// \brief Reports session permission for the current script definitions.
+///
+bool ServerController::scriptsAllowed() const
+{
+    return _scriptsAllowed;
+}
+
+///
+/// \brief Runs an enabled manual script and returns its diagnostic.
+///
+QString ServerController::runScript(const QUuid &id)
+{
+    if (!_scriptsAllowed || !isRunning())
+        return tr("Start the server and allow scripts first.");
+    return _scripts.runManual(id);
 }

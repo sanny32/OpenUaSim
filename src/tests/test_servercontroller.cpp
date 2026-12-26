@@ -41,6 +41,74 @@ class TestServerController : public QObject
     Q_OBJECT
 
 private slots:
+    void scriptSession()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition script;
+        script.name = "Valve";
+        script.enabled = true;
+        script.trigger = ScriptDefinition::OnStart;
+        script.source = "ua.write('ns=1;s=Tank_01.InletValve', true)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnStop;
+        script.source = "ua.write('ns=1;s=Tank_01.InletValve', false)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::Manual;
+        script.source = "log.info('manual')";
+        config.scripts.append(script);
+        controller.setProject(config);
+        const QString valve = "ns=1;s=Tank_01.InletValve";
+        QVERIFY(controller.start());
+        QVERIFY(!controller.addressSpace().value(valve).toBool());
+        QVERIFY(!controller.runScript(script.id).isEmpty());
+        controller.allowScripts(true);
+        QVERIFY(controller.runScript(script.id).isEmpty());
+        QVERIFY(logContains(controller.log(), LogEntry::Category::Server, "Valve: manual"));
+        QVERIFY(controller.restart());
+        QVERIFY(controller.addressSpace().value(valve).toBool());
+        controller.stop();
+        QVERIFY(!controller.addressSpace().value(valve).toBool());
+        controller.setProject(config);
+        QVERIFY(!controller.scriptsAllowed());
+    }
+
+    void periodicAndWriteScripts()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition script;
+        script.name = "Timer";
+        script.enabled = true;
+        script.trigger = ScriptDefinition::Periodic;
+        script.intervalMs = 20;
+        script.source = "if (state.get('ready')) log.info('tick'); state.set('ready', true)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnWrite;
+        script.nodeId = "ns=1;s=Tank_01.InletValve";
+        script.source = "if (value && !oldValue) log.info('client')";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnChange;
+        script.source = "log.info('changed'); ua.write(nodeId, !value)";
+        config.scripts.append(script);
+        controller.setProject(config);
+        controller.allowScripts(true);
+        QVERIFY(controller.start());
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: tick"));
+        UaTestClient client;
+        QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
+        QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: client"));
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: changed"));
+        QVERIFY(!controller.addressSpace().value(script.nodeId).toBool());
+        controller.setScripts({});
+        QVERIFY(!controller.scriptsAllowed());
+    }
+
     void setProjectBuildsNodes();
     void setProjectAssignsMissingIds();
     void setProjectLogsSkippedNodes();

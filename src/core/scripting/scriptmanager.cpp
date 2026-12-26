@@ -1,0 +1,207 @@
+// SPDX-FileCopyrightText: 2026 OpenUaSim contributors
+// SPDX-License-Identifier: MIT
+
+///
+/// \file scriptmanager.cpp
+/// \brief Dispatches script events without exposing server objects to worker threads.
+///
+
+#include "scriptmanager.h"
+#include "server/addressspace.h"
+#include "server/logmapper.h"
+#include <QScopedValueRollback>
+#include <QtConcurrentRun>
+
+///
+/// \brief Observes writes to managed variables while execution is allowed.
+///
+ScriptManager::ScriptManager(AddressSpace *space)
+    : _space(space)
+{
+    connect(space, &AddressSpace::variableWritten, this, &ScriptManager::written);
+}
+
+///
+/// \brief Starts enabled bindings and optionally delivers the server start event.
+///
+void ScriptManager::activate(const QList<ScriptDefinition> &scripts, bool starting)
+{
+    reset();
+    _clock.start();
+    for (const auto &script : scripts) {
+        if (!script.enabled)
+            continue;
+        Binding &binding = _bindings.emplaceBack();
+        binding.script = script;
+        if (script.trigger == ScriptDefinition::Periodic) {
+            binding.timer = new QTimer(this);
+            connect(binding.timer, &QTimer::timeout, this, &ScriptManager::scheduled);
+            binding.timer->start(qMax(10, script.intervalMs));
+        } else if (script.trigger == ScriptDefinition::OnWrite || script.trigger == ScriptDefinition::OnChange) {
+            binding.previous = _space->value(_space->scriptTarget(script.nodeId));
+        }
+    }
+    if (starting) {
+        for (auto &binding : _bindings) {
+            if (binding.script.trigger == ScriptDefinition::OnStart)
+                execute(binding);
+        }
+    }
+}
+
+///
+/// \brief Drops pending results and in-memory script state.
+///
+void ScriptManager::reset()
+{
+    for (auto &binding : _bindings) {
+        delete binding.timer;
+        delete binding.pending;
+    }
+    _bindings.clear();
+}
+
+///
+/// \brief Delivers the stop event before releasing the session.
+///
+void ScriptManager::stop()
+{
+    for (auto &binding : _bindings) {
+        if (binding.script.trigger == ScriptDefinition::OnStop)
+            execute(binding);
+    }
+    reset();
+}
+
+///
+/// \brief Runs an enabled manual script and returns its diagnostic.
+///
+QString ScriptManager::runManual(const QUuid &id)
+{
+    for (auto &binding : _bindings) {
+        if (binding.script.id == id && binding.script.trigger == ScriptDefinition::Manual)
+            return execute(binding);
+    }
+    return tr("No enabled manual script with this ID.");
+}
+
+///
+/// \brief Samples elapsed time at dispatch, skipping overlapping timer ticks.
+///
+ScriptRuntime::Context ScriptManager::context(Binding &binding)
+{
+    ScriptRuntime::Context event;
+    event.values = _space->scriptValues();
+    event.state = binding.state;
+    event.nodeId = binding.script.nodeId;
+    const auto now = _clock.elapsed();
+    event.elapsed = now / 1000.0;
+    event.dt = (now - binding.last) / 1000.0;
+    binding.last = now;
+    return event;
+}
+
+///
+/// \brief Dispatches at most one worker per periodic binding.
+///
+void ScriptManager::scheduled()
+{
+    for (auto &binding : _bindings) {
+        if (binding.timer != sender() || binding.pending)
+            continue;
+        binding.pending = new QFutureWatcher<ScriptRuntime::Result>(this);
+        connect(binding.pending, &QFutureWatcherBase::finished, this, &ScriptManager::completed);
+        binding.pending->setFuture(QtConcurrent::run(ScriptRuntime::run, binding.script.source, context(binding)));
+        return;
+    }
+}
+
+///
+/// \brief Publishes a worker result on the owning server thread.
+///
+void ScriptManager::completed()
+{
+    for (auto &binding : _bindings) {
+        if (binding.pending != sender())
+            continue;
+        const auto result = binding.pending->result();
+        binding.pending->deleteLater();
+        binding.pending = nullptr;
+        if (!publish(binding, result).isEmpty())
+            binding.timer->stop();
+        return;
+    }
+}
+
+///
+/// \brief Tracks previous values even for script writes, suppressing recursive triggers.
+///
+void ScriptManager::written(const QString &id, const QVariant &value, bool client)
+{
+    for (auto &binding : _bindings) {
+        const auto type = binding.script.trigger;
+        if ((type != ScriptDefinition::OnWrite && type != ScriptDefinition::OnChange)
+            || _space->scriptTarget(binding.script.nodeId) != id)
+            continue;
+        const QVariant previous = binding.previous;
+        binding.previous = value;
+        if (_publishing || (type == ScriptDefinition::OnWrite ? !client : previous == value))
+            continue;
+        auto event = context(binding);
+        event.value = value;
+        event.oldValue = previous;
+        publish(binding, ScriptRuntime::run(binding.script.source, event));
+    }
+}
+
+///
+/// \brief Runs a synchronous lifecycle or manual event.
+///
+QString ScriptManager::execute(Binding &binding)
+{
+    return publish(binding, ScriptRuntime::run(binding.script.source, context(binding)));
+}
+
+///
+/// \brief Rejects the entire write set on a missing target or failed type conversion.
+///
+QString ScriptManager::publish(Binding &binding, const ScriptRuntime::Result &result)
+{
+    QString error = result.error;
+    QHash<QString, QVariant> changes;
+    for (auto it = result.writes.cbegin(); it != result.writes.cend(); ++it) {
+        const auto target = _space->scriptTarget(it.key());
+        const auto typed = _space->scriptValue(target, it.value());
+        if (!typed.isValid()) {
+            error = tr("Invalid value or target %1").arg(it.key());
+            break;
+        }
+        changes.insert(target, typed);
+    }
+    if (!error.isEmpty()) {
+        log(binding, LogEntry::Level::Error, error);
+        return error;
+    }
+    binding.state = result.state;
+    QScopedValueRollback<bool> guard(_publishing, true);
+    for (auto it = changes.cbegin(); it != changes.cend(); ++it)
+        _space->setValue(it.key(), it.value());
+    if (!changes.isEmpty())
+        emit valuesChanged(changes);
+    for (const auto &item : result.messages) {
+        const auto fields = item.toList();
+        const auto severity = fields.value(0).toString();
+        const auto level = severity == "error" ? LogEntry::Level::Error
+            : severity == "warn" ? LogEntry::Level::Warning : LogEntry::Level::Info;
+        log(binding, level, fields.value(1).toString());
+    }
+    return {};
+}
+
+///
+/// \brief Identifies the script in the shared log.
+///
+void ScriptManager::log(const Binding &binding, LogEntry::Level level, const QString &message)
+{
+    emit logged(LogMapper::entry(level, LogEntry::Category::Server, binding.script.name + ": " + message));
+}

@@ -909,6 +909,45 @@ void AddressSpace::handleValueChanged(const QVariant &value, const bool &network
         _qualities.insert(nodeId, currentQuality);
         emit qualityChanged(nodeId, currentQuality);
     }
+    emit variableWritten(nodeId, value, networkChange);
     if (networkChange)
         emit valueWrittenByClient(nodeId, value);
+}
+
+///
+/// \brief Returns portable script keys for managed scalar variables.
+///
+QVariantMap AddressSpace::scriptValues() const
+{
+    QVariantMap values;
+    const auto namespaces = _server->namespaces();
+    for (auto it = _shapes.cbegin(); it != _shapes.cend(); ++it) {
+        if (it->arrayLength || !hasVariable(it.key()))
+            continue;
+        QVariant current = value(it.key());
+        if (it->dataType == "Int64" || it->dataType == "UInt64")
+            current = current.toString();
+        if (it->dataType == "DateTime")
+            current = current.toDateTime().toString(Qt::ISODateWithMs);
+        values.insert(MethodScenario::nodeReference(it.key(), namespaces), current);
+    }
+    return values;
+}
+
+///
+/// \brief Resolves imported script bindings after namespace registration.
+///
+QString AddressSpace::scriptTarget(const QString &reference) const
+{
+    return reference.startsWith("nsu=") ? PortableNodeId::toServer(reference, _server->namespaces()) : reference;
+}
+
+///
+/// \brief Checks a script assignment before any writes are published.
+///
+QVariant AddressSpace::scriptValue(const QString &nodeId, const QVariant &input) const
+{
+    if (!hasVariable(nodeId) || _shapes.value(nodeId).arrayLength)
+        return {};
+    return ValueCast::fromText(input.toString(), _shapes.value(nodeId).dataType);
 }

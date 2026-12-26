@@ -22,6 +22,7 @@
 #include "nodesetloader.h"
 #include "pki/pkiservice.h"
 #include "simserver.h"
+#include "scripting/scriptmanager.h"
 #include "simulation/simulationengine.h"
 
 ///
@@ -32,6 +33,26 @@ class ServerController : public QObject
     Q_OBJECT
 
 public:
+    ///
+    /// \brief Runs an enabled manual script and returns its diagnostic.
+    ///
+    QString runScript(const QUuid &id);
+
+    ///
+    /// \brief Reports session permission for the current script definitions.
+    ///
+    bool scriptsAllowed() const;
+
+    ///
+    /// \brief Grants or revokes execution for the current project in this session.
+    ///
+    void allowScripts(bool allowed);
+
+    ///
+    /// \brief Replaces script definitions and revokes execution permission.
+    ///
+    void setScripts(const QList<ScriptDefinition> &scripts);
+
     /// \brief Number of log entries kept; older ones are dropped first.
     static constexpr int kLogLimit = 5000;
 
@@ -423,6 +444,8 @@ private:
     SimServer _server;
     AddressSpace _addressSpace;
     SimulationEngine _engine;
+    ScriptManager _scripts;
+    bool _scriptsAllowed = false;
     ProjectConfig _project;
     QList<LogEntry> _log;
     bool _restartRequired = false;
