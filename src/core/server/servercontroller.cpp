@@ -55,16 +55,16 @@ ServerController::ServerController(QObject *parent)
     _addressSpace.setScriptManager(&_scripts);
     connect(&_scripts, &ScriptManager::valuesChanged, this, &ServerController::valuesChanged);
     connect(&_scripts, &ScriptManager::logged, this, &ServerController::appendLog);
-    connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::valuesChanged);
+    connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::publishValues);
     connect(&_addressSpace, &AddressSpace::valueWrittenByClient, this, &ServerController::handleClientWrite);
     connect(&_addressSpace, &AddressSpace::qualityChanged, this, &ServerController::variableQualityChanged);
-    connect(&_addressSpace, &AddressSpace::valuesSetByMethod, this, &ServerController::valuesChanged);
+    connect(&_addressSpace, &AddressSpace::valuesSetByMethod, this, &ServerController::publishValues);
     connect(&_addressSpace, &AddressSpace::methodCalled, this, &ServerController::logMethodCall);
     connect(&_addressSpace, &AddressSpace::alarmChanged, this, &ServerController::handleAlarmChanged);
     connect(&_nodeSets, &NodeSetLoader::logAppended, this, &ServerController::appendLog);
     connect(&_nodeSets, &NodeSetLoader::nodesAdded, &_methods, &MethodResponder::bind);
     connect(&_methods, &MethodResponder::methodCalled, this, &ServerController::logMethodCall);
-    connect(&_methods, &MethodResponder::valuesSetByMethod, this, &ServerController::valuesChanged);
+    connect(&_methods, &MethodResponder::valuesSetByMethod, this, &ServerController::publishValues);
     connect(&_pki, &PkiService::certificatesChanged, this, &ServerController::certificatesChanged);
     connect(&_pki, &PkiService::restartRequired, this, [this] { setRestartRequired(true); });
     connect(&_pki, &PkiService::logAppended, this, &ServerController::appendLog);
@@ -1130,7 +1130,7 @@ void ServerController::handleClientWrite(const QString &nodeId, const QVariant &
 {
     appendLog(LogMapper::entry(LogEntry::Level::Info, LogEntry::Category::DataChanges,
                                tr("Client wrote %1 to %2").arg(Formatting::value(value), nodeId)));
-    emit valuesChanged({ { nodeId, value } });
+    publishValues({ { nodeId, value } });
 }
 
 ///
@@ -1171,4 +1171,21 @@ QString ServerController::runScript(const QUuid &id)
     if (!_scriptsAllowed || !isRunning())
         return tr("Start the server and allow scripts first.");
     return _scripts.runManual(id);
+}
+
+///
+/// \brief A synchronous change handler may have replaced a value before its original notification arrives.
+///
+void ServerController::publishValues(const QHash<QString, QVariant> &values)
+{
+    if (!_scriptsAllowed) {
+        emit valuesChanged(values);
+        return;
+    }
+    auto current = values;
+    for (auto it = current.begin(); it != current.end(); ++it) {
+        if (_addressSpace.hasVariable(it.key()))
+            it.value() = _addressSpace.value(it.key());
+    }
+    emit valuesChanged(current);
 }

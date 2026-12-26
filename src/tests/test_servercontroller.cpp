@@ -101,10 +101,18 @@ private slots:
         QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: tick"));
         UaTestClient client;
         QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
+        QSignalSpy updates(&controller, &ServerController::valuesChanged);
         QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
         QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: client"));
         QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: changed"));
         QVERIFY(!controller.addressSpace().value(script.nodeId).toBool());
+        QVariant lastPublished;
+        for (const auto &event : updates) {
+            const auto values = event.first().value<Values>();
+            if (values.contains(script.nodeId))
+                lastPublished = values.value(script.nodeId);
+        }
+        QCOMPARE(lastPublished, controller.addressSpace().value(script.nodeId));
         controller.setScripts({});
         QVERIFY(!controller.scriptsAllowed());
     }

@@ -437,6 +437,7 @@ private:
     void reloadServer();
     QStringList certificateHostnames() const;
     void appendLog(const LogEntry &entry);
+    void publishValues(const QHash<QString, QVariant> &values);
     void handleClientWrite(const QString &nodeId, const QVariant &value);
     void logMethodCall(const QString &methodId, const QString &result);
     void handleAlarmChanged(const QString &nodeId, const QString &state);
