@@ -29,8 +29,9 @@
 ///
 /// \brief Edits a private copy until the user applies changes.
 ///
-ScriptsDialog::ScriptsDialog(ServerController &controller, QWidget *parent)
-    : AppBaseDialog(parent)
+ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, MethodInfo> &methods,
+                             QWidget *parent)
+    : QDialog(parent)
     , _controller(controller)
     , ui(new Ui::ScriptsDialog)
     , _scripts(controller.project().scripts)
@@ -56,10 +57,9 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, QWidget *parent)
     connect(_completion, qOverload<const QString &>(&QCompleter::activated), this, &ScriptsDialog::insertCompletion);
     ui->triggerBox->addItems({ tr("Manual"), tr("Periodic"), tr("Server start"), tr("Server stop"),
                                tr("Client write"), tr("Value change"), tr("Method call") });
-    const auto variables = controller.addressSpace().scriptValues().keys();
+    const auto variables = controller.addressSpace().scriptVariableIds();
     ui->variables->addItems(variables);
     ui->nodeBox->addItems(variables);
-    const auto methods = controller.snapshot().methods;
     for (const auto &method : methods) {
         if (method.kind == MethodInfo::Kind::Model || method.action == NodeDefinition::MethodAction::Scenario)
             ui->nodeBox->addItem(MethodScenario::nodeReference(method.nodeId, method.namespaces));
@@ -374,7 +374,7 @@ void ScriptsDialog::updateEditorFont()
 ///
 void ScriptsDialog::changeEvent(QEvent *event)
 {
-    AppBaseDialog::changeEvent(event);
+    QDialog::changeEvent(event);
     if (event->type() == QEvent::FontChange)
         updateEditorFont();
 }
@@ -385,13 +385,13 @@ void ScriptsDialog::changeEvent(QEvent *event)
 bool ScriptsDialog::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() != QEvent::Wheel || watched != ui->sourceEdit->viewport())
-        return AppBaseDialog::eventFilter(watched, event);
+        return QDialog::eventFilter(watched, event);
 
     auto *wheel = static_cast<QWheelEvent *>(event);
     // Qt maps ControlModifier to Command on macOS.
     if (wheel->modifiers() != Qt::ControlModifier) {
         _wheelRemainder = 0;
-        return AppBaseDialog::eventFilter(watched, event);
+        return QDialog::eventFilter(watched, event);
     }
     if (wheel->phase() == Qt::ScrollBegin || wheel->phase() == Qt::ScrollEnd)
         _wheelRemainder = 0;

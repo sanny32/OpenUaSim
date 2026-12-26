@@ -123,15 +123,64 @@ MessageDialog *restartOffer(const MainWindow &window)
 
 }
 
+class ScriptPaintProbe : public QObject
+{
+public:
+    bool painted = false;
+
+private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+};
+
+///
+/// \brief Detects delivery of the editor paint event without forcing a render via grab().
+///
+bool ScriptPaintProbe::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Paint && watched->parent()
+        && watched->parent()->objectName() == "sourceEdit")
+        painted = true;
+    return false;
+}
+
 class TestMainWindow : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void scriptsPaintWhileServing()
+    {
+        auto config = TestProject::create();
+        config.endpoints.first().port = TestPort::freePort();
+        ServerController controller;
+        controller.setProject(config);
+        MainWindow window;
+        window.setController(&controller);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(controller.start());
+        auto *action = child<QAction>(window, "actionScripts");
+        ScriptPaintProbe probe;
+        qApp->installEventFilter(&probe);
+        child<QTabWidget>(window, "tabWidget")->setCurrentIndex(1);
+        action->trigger();
+        QVERIFY(!window.findChild<ScriptsDialog *>());
+        QTRY_VERIFY(window.findChild<ScriptsDialog *>());
+        auto *dialog = window.findChild<ScriptsDialog *>();
+        QCOMPARE(dialog->windowModality(), Qt::WindowModal);
+        QVERIFY(QTest::qWaitForWindowExposed(dialog));
+        QTRY_VERIFY(probe.painted);
+        auto *add = child<QPushButton>(*dialog, "addButton");
+        add->click();
+        QVERIFY(child<QPlainTextEdit>(*dialog, "sourceEdit")->isEnabled());
+        dialog->reject();
+        QVERIFY(controller.isRunning());
+    }
+
     void scriptEditorZoom()
     {
         ServerController controller;
-        ScriptsDialog dialog(controller);
+        ScriptsDialog dialog(controller, {});
         child<QPushButton>(dialog, "addButton")->click();
         auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
         source->setPlainText("const speed = 42;");
@@ -179,7 +228,7 @@ private slots:
     void scriptEditorAppearance()
     {
         ServerController controller;
-        ScriptsDialog dialog(controller);
+        ScriptsDialog dialog(controller, {});
         child<QPushButton>(dialog, "addButton")->click();
         auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
         const auto fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
@@ -233,6 +282,7 @@ private slots:
         MainWindow window;
         window.setController(&controller);
         child<QAction>(window, "actionScripts")->trigger();
+        QTRY_VERIFY(window.findChild<ScriptsDialog *>());
         auto *dialog = window.findChild<ScriptsDialog *>();
         QVERIFY(dialog);
         auto *apply = child<QDialogButtonBox>(*dialog, "buttons")->button(QDialogButtonBox::Apply);

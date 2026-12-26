@@ -439,3 +439,11 @@ void ObjectsPage::setVariableColumnVisible(bool visible)
     ui->variablesView->setColumnHidden(column, !visible);
     SettingsStore().setValue(QLatin1String(kVariableColumnsKey) + QLatin1String(kVariableColumnKeys[column]), visible);
 }
+
+///
+/// \brief Shares the current method metadata without rebuilding a server snapshot.
+///
+const QHash<QString, MethodInfo> &ObjectsPage::methods() const
+{
+    return _methods;
+}

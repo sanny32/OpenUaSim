@@ -919,17 +919,38 @@ void AddressSpace::handleValueChanged(const QVariant &value, const bool &network
 ///
 QVariantMap AddressSpace::scriptValues() const
 {
+    return scriptBindings(true);
+}
+
+///
+/// \brief Lists portable scalar targets without sampling live values.
+///
+QStringList AddressSpace::scriptVariableIds() const
+{
+    return scriptBindings(false).keys();
+}
+
+///
+/// \brief Uses the same portable identifiers for editor choices and runtime lookups.
+///
+QVariantMap AddressSpace::scriptBindings(bool sampleValues) const
+{
     QVariantMap values;
     const auto namespaces = _server->namespaces();
     for (auto it = _shapes.cbegin(); it != _shapes.cend(); ++it) {
         if (it->arrayLength || !hasVariable(it.key()))
             continue;
+        const auto reference = MethodScenario::nodeReference(it.key(), namespaces);
+        if (!sampleValues) {
+            values.insert(reference, QVariant());
+            continue;
+        }
         QVariant current = value(it.key());
         if (it->dataType == "Int64" || it->dataType == "UInt64")
             current = current.toString();
         if (it->dataType == "DateTime")
             current = current.toDateTime().toString(Qt::ISODateWithMs);
-        values.insert(MethodScenario::nodeReference(it.key(), namespaces), current);
+        values.insert(reference, current);
     }
     return values;
 }

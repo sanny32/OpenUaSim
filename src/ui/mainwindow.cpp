@@ -338,7 +338,8 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionCopyNode, &QAction::triggered, this, &MainWindow::copyNode);
     connect(ui->actionPasteNode, &QAction::triggered, this, &MainWindow::pasteNode);
     connect(ui->actionDeleteNode, &QAction::triggered, this, &MainWindow::confirmDeleteNode);
-    connect(ui->actionScripts, &QAction::triggered, this, &MainWindow::showScriptsDialog);
+    // Let the native menu finish tracking before presenting the editor.
+    connect(ui->actionScripts, &QAction::triggered, this, &MainWindow::showScriptsDialog, Qt::QueuedConnection);
     connect(ui->actionServerSettings, &QAction::triggered, this, &MainWindow::showServerSettingsDialog);
     connect(ui->actionUserAccounts, &QAction::triggered, this, &MainWindow::showUsersDialog);
     _certificateActions = new CertificateActions(*controller, ui->certificatesPage, this);
@@ -1339,7 +1340,9 @@ void MainWindow::showOpcUaInfo()
 ///
 void MainWindow::showScriptsDialog()
 {
-    auto *dialog = new ScriptsDialog(*_controller, this);
+    if (_busy || !_controller || findChild<ScriptsDialog *>())
+        return;
+    auto *dialog = new ScriptsDialog(*_controller, ui->objectsPage->methods(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
 }

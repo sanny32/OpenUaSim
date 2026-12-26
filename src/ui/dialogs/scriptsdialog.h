@@ -8,7 +8,8 @@
 
 #pragma once
 
-#include "appbasedialog.h"
+#include <QDialog>
+#include "data/methodinfo.h"
 #include "data/scriptdefinition.h"
 
 class ServerController;
@@ -17,7 +18,7 @@ namespace Ui {
 class ScriptsDialog;
 }
 
-class ScriptsDialog : public AppBaseDialog
+class ScriptsDialog : public QDialog
 {
     Q_OBJECT
 
@@ -25,7 +26,8 @@ public:
     ///
     /// \brief Edits a private copy until the user applies changes.
     ///
-    explicit ScriptsDialog(ServerController &controller, QWidget *parent = nullptr);
+    explicit ScriptsDialog(ServerController &controller, const QHash<QString, MethodInfo> &methods,
+                           QWidget *parent = nullptr);
 
     ///
     /// \brief Releases the generated form.

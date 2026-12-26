@@ -62,6 +62,11 @@ public:
     QVariantMap scriptValues() const;
 
     ///
+    /// \brief Lists portable scalar targets without sampling live values.
+    ///
+    QStringList scriptVariableIds() const;
+
+    ///
     /// \brief How the values of a built variable are typed and reported.
     ///
     struct VariableShape
@@ -277,6 +282,7 @@ signals:
     void alarmChanged(const QString &nodeId, const QString &state);
 
 private:
+    QVariantMap scriptBindings(bool sampleValues) const;
     quint32 runScenario(const NodeDefinition &method, const QVariantList &inputs, QVariantList &outputs);
     QUaNode *buildNode(QUaNode *parent, const NodeDefinition &node, const QString &path, QStringList &problems);
     void addAlarm(QUaNode *parent, QUaBaseDataVariable &variable, const NodeDefinition &node, const QString &path,

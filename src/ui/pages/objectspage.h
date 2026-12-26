@@ -45,6 +45,11 @@ public:
     ~ObjectsPage() override;
 
     ///
+    /// \brief Shares the current method metadata without rebuilding a server snapshot.
+    ///
+    const QHash<QString, MethodInfo> &methods() const;
+
+    ///
     /// \brief Shows an address space, keeping the selected node when it still exists.
     /// \param addressSpace Address space tree.
     /// \param variables Variables of each object, keyed by the object node id.
