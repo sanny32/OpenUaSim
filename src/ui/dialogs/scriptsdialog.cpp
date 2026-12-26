@@ -24,6 +24,7 @@
 #include <QCompleter>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QWheelEvent>
 
 ///
 /// \brief Edits a private copy until the user applies changes.
@@ -36,7 +37,14 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, QWidget *parent)
 {
     ui->setupUi(this);
     ui->splitter->setSizes({ 200, 660 });
+    const QKeySequence resetKey(Qt::CTRL | Qt::Key_0);
+    ui->resetZoomButton->setMinimumWidth(ui->resetZoomButton->sizeHint().width());
+    auto *resetShortcut = new QShortcut(resetKey, this);
+    connect(resetShortcut, &QShortcut::activated, this, &ScriptsDialog::resetZoom);
+    ui->resetZoomButton->setToolTip(tr("Reset zoom to 100% (%1)").arg(resetKey.toString(QKeySequence::NativeText)));
+    connect(ui->resetZoomButton, &QToolButton::clicked, this, &ScriptsDialog::resetZoom);
     updateEditorFont();
+    ui->sourceEdit->viewport()->installEventFilter(this);
     new ScriptHighlighter(ui->sourceEdit);
     _completion = new QCompleter({ "ua.read()", "ua.write()", "ua.exists()", "state.get()", "state.set()",
                                    "log.info()", "log.warn()", "log.error()", "nodeId", "oldValue", "value",
@@ -353,8 +361,12 @@ void ScriptsDialog::updateEditorFont()
     const qreal height = QFontMetricsF(code, this).xHeight();
     const qreal target = QFontMetricsF(font(), this).xHeight();
     const qreal scale = height > 0 ? qMax(1.0, target / height) : 1.0;
-    code.setPointSizeF(qMax(fontInfo().pointSizeF(), QFontInfo(code).pointSizeF() * scale));
+    const qreal base = qMax(fontInfo().pointSizeF(), QFontInfo(code).pointSizeF() * scale);
+    const qreal size = qBound(qMin(8.0, base), base + _zoomOffset, qMax(48.0, base));
+    _zoomOffset = size - base;
+    code.setPointSizeF(size);
     ui->sourceEdit->setFont(code);
+    ui->resetZoomButton->setText(QString::number(qRound(100 * size / base)) + '%');
 }
 
 ///
@@ -365,4 +377,47 @@ void ScriptsDialog::changeEvent(QEvent *event)
     AppBaseDialog::changeEvent(event);
     if (event->type() == QEvent::FontChange)
         updateEditorFont();
+}
+
+///
+/// \brief Accumulates partial wheel steps and trackpad movement without zooming the rest of the dialog.
+///
+bool ScriptsDialog::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() != QEvent::Wheel || watched != ui->sourceEdit->viewport())
+        return AppBaseDialog::eventFilter(watched, event);
+
+    auto *wheel = static_cast<QWheelEvent *>(event);
+    // Qt maps ControlModifier to Command on macOS.
+    if (wheel->modifiers() != Qt::ControlModifier) {
+        _wheelRemainder = 0;
+        return AppBaseDialog::eventFilter(watched, event);
+    }
+    if (wheel->phase() == Qt::ScrollBegin || wheel->phase() == Qt::ScrollEnd)
+        _wheelRemainder = 0;
+    if (wheel->phase() != Qt::ScrollMomentum) {
+        constexpr int anglePerStep = 120;
+        constexpr int pixelsPerStep = 40;
+        const int pixels = wheel->pixelDelta().y();
+        const int delta = pixels ? pixels * anglePerStep / pixelsPerStep : wheel->angleDelta().y();
+        _wheelRemainder += delta;
+        const int steps = _wheelRemainder / anglePerStep;
+        _wheelRemainder %= anglePerStep;
+        if (steps) {
+            _zoomOffset += steps;
+            updateEditorFont();
+        }
+    }
+    wheel->accept();
+    return true;
+}
+
+///
+/// \brief Restores the platform-adjusted font and discards partial scroll steps.
+///
+void ScriptsDialog::resetZoom()
+{
+    _zoomOffset = 0;
+    _wheelRemainder = 0;
+    updateEditorFont();
 }

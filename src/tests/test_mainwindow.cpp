@@ -5,6 +5,7 @@
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QTextBlock>
+#include <QWheelEvent>
 #include <QTextLayout>
 #include "scriptsdialog.h"
 #include <QCompleter>
@@ -88,6 +89,18 @@ QColor scriptColor(const QTextBlock &block, const QString &token)
     return {};
 }
 
+///
+/// \brief Delivers wheel notches or high-resolution trackpad movement to the editing viewport.
+///
+void scrollEditor(QPlainTextEdit *editor, int angle, int pixels, Qt::KeyboardModifiers modifiers)
+{
+    auto *viewport = editor->viewport();
+    const QPoint pos = viewport->rect().center();
+    QWheelEvent event(pos, viewport->mapToGlobal(pos), QPoint(0, pixels), QPoint(0, angle),
+                      Qt::NoButton, modifiers, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(viewport, &event);
+}
+
 template <typename T>
 T *child(const QWidget &parent, const char *name)
 {
@@ -115,6 +128,54 @@ class TestMainWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void scriptEditorZoom()
+    {
+        ServerController controller;
+        ScriptsDialog dialog(controller);
+        child<QPushButton>(dialog, "addButton")->click();
+        auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
+        source->setPlainText("const speed = 42;");
+        auto *trust = child<QCheckBox>(dialog, "trustCheck");
+        trust->setChecked(true);
+        auto *reset = child<QToolButton>(dialog, "resetZoomButton");
+        QCOMPARE(reset->text(), QStringLiteral("100%"));
+        const auto initial = source->font().pointSizeF();
+        const auto other = dialog.font();
+        scrollEditor(source, 120, 0, Qt::NoModifier);
+        QCOMPARE(source->font().pointSizeF(), initial);
+        scrollEditor(source, 120, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial + 1);
+        scrollEditor(source, -60, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial + 1);
+        scrollEditor(source, -60, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial);
+        scrollEditor(source, 0, 40, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial + 1);
+        scrollEditor(source, 0, -40, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial);
+        scrollEditor(source, -12000, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), 8.0);
+        scrollEditor(source, 12000, 0, Qt::ControlModifier);
+        QVERIFY(source->font().pointSizeF() <= qMax(48.0, initial));
+        QVERIFY(reset->text() != QStringLiteral("100%"));
+        reset->click();
+        QCOMPARE(reset->text(), QStringLiteral("100%"));
+        QCOMPARE(source->font().pointSizeF(), initial);
+        dialog.show();
+        dialog.activateWindow();
+        source->setFocus();
+        QTRY_VERIFY(source->hasFocus());
+        scrollEditor(source, 180, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial + 1);
+        QTest::keyClick(source, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(reset->text(), QStringLiteral("100%"));
+        scrollEditor(source, 60, 0, Qt::ControlModifier);
+        QCOMPARE(source->font().pointSizeF(), initial);
+        QCOMPARE(dialog.font(), other);
+        QCOMPARE(source->toPlainText(), QStringLiteral("const speed = 42;"));
+        QVERIFY(trust->isChecked());
+    }
+
     void scriptEditorAppearance()
     {
         ServerController controller;

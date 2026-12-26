@@ -34,9 +34,11 @@ public:
 
 protected:
     void changeEvent(QEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void updateEditorFont();
+    void resetZoom();
     void select(int row);
     void updateDraft();
     void refresh();
@@ -60,6 +62,8 @@ private:
     Ui::ScriptsDialog *ui;
     QList<ScriptDefinition> _scripts;
     QCompleter *_completion;
+    qreal _zoomOffset = 0;
+    int _wheelRemainder = 0;
     bool _loading = false;
     bool _dirty = false;
 };

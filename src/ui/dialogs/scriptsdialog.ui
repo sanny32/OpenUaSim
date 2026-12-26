@@ -19,6 +19,10 @@
      <layout class="QVBoxLayout" name="editorLayout">
       <item><layout class="QHBoxLayout" name="identity">
        <item><widget class="QLineEdit" name="nameEdit"><property name="placeholderText"><string>Script name</string></property></widget></item>
+       <item><widget class="QToolButton" name="resetZoomButton">
+        <property name="text"><string notr="true">100%</string></property>
+        <property name="accessibleName"><string>Reset editor zoom</string></property>
+       </widget></item>
        <item><widget class="QCheckBox" name="enabledCheck"><property name="text"><string>Enabled</string></property></widget></item>
       </layout></item>
       <item><widget class="QLineEdit" name="descriptionEdit"><property name="placeholderText"><string>Description</string></property></widget></item>
