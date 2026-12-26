@@ -16,6 +16,7 @@
 
 #include "endpointinfo.h"
 #include "methodscenario.h"
+#include "scriptdefinition.h"
 #include "variableinfo.h"
 
 ///
@@ -202,4 +203,5 @@ struct ProjectConfig
     QList<ModelVariable> modelVariables;
     /// \brief Answers of imported model methods that differ from the default one.
     QList<ModelMethod> modelMethods;
+    QList<ScriptDefinition> scripts;
 };
