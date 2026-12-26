@@ -25,6 +25,7 @@
 #include <QCompleter>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QTimer>
 #include <QWheelEvent>
 
 ///
@@ -41,12 +42,19 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, const QHash<QString, 
     ui->splitter->setSizes({ 200, 660 });
     ui->scripts->setItemDelegate(new ItemDelegate(ui->scripts));
     updateListFont();
-    const QKeySequence resetKey(Qt::CTRL | Qt::Key_0);
-    ui->resetZoomButton->setMinimumWidth(ui->resetZoomButton->sizeHint().width());
-    auto *resetShortcut = new QShortcut(resetKey, this);
+    auto *resetShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_0), this);
     connect(resetShortcut, &QShortcut::activated, this, &ScriptsDialog::resetZoom);
-    ui->resetZoomButton->setToolTip(tr("Reset zoom to 100% (%1)").arg(resetKey.toString(QKeySequence::NativeText)));
-    connect(ui->resetZoomButton, &QToolButton::clicked, this, &ScriptsDialog::resetZoom);
+    _zoomOverlay = new QLabel(ui->sourceEdit);
+    _zoomOverlay->setObjectName(QStringLiteral("zoomOverlay"));
+    _zoomOverlay->setAttribute(Qt::WA_TransparentForMouseEvents);
+    _zoomOverlay->setAutoFillBackground(true);
+    _zoomOverlay->setBackgroundRole(QPalette::Highlight);
+    _zoomOverlay->setForegroundRole(QPalette::HighlightedText);
+    _zoomOverlay->setContentsMargins(10, 4, 10, 4);
+    _zoomOverlay->hide();
+    _zoomTimer = new QTimer(this);
+    _zoomTimer->setSingleShot(true);
+    connect(_zoomTimer, &QTimer::timeout, _zoomOverlay, &QLabel::hide);
     updateEditorFont();
     ui->sourceEdit->viewport()->installEventFilter(this);
     new ScriptHighlighter(ui->sourceEdit);
@@ -368,7 +376,7 @@ void ScriptsDialog::updateListFont()
 ///
 /// \brief Matches the UI's lowercase height when the platform's fixed font runs small.
 ///
-void ScriptsDialog::updateEditorFont()
+void ScriptsDialog::updateEditorFont(bool showZoom)
 {
     QFont code = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     const qreal height = QFontMetricsF(code, this).xHeight();
@@ -379,7 +387,24 @@ void ScriptsDialog::updateEditorFont()
     _zoomOffset = size - base;
     code.setPointSizeF(size);
     ui->sourceEdit->setFont(code);
-    ui->resetZoomButton->setText(QString::number(qRound(100 * size / base)) + '%');
+    _zoomOverlay->setFont(font());
+    _zoomOverlay->setText(QString::number(qRound(100 * size / base)) + '%');
+    _zoomOverlay->adjustSize();
+    if (showZoom) {
+        positionZoomOverlay();
+        _zoomOverlay->show();
+        _zoomOverlay->raise();
+        _zoomTimer->start(1000);
+    }
+}
+
+///
+/// \brief Keeps the indicator inside the editor when scroll bars or splitter sizes change.
+///
+void ScriptsDialog::positionZoomOverlay()
+{
+    const QRect area = ui->sourceEdit->viewport()->geometry();
+    _zoomOverlay->move(qMax(area.left(), area.right() - _zoomOverlay->width() - 7), area.top() + 8);
 }
 
 ///
@@ -399,6 +424,8 @@ void ScriptsDialog::changeEvent(QEvent *event)
 ///
 bool ScriptsDialog::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::Resize && watched == ui->sourceEdit->viewport() && _zoomOverlay->isVisible())
+        positionZoomOverlay();
     if (event->type() != QEvent::Wheel || watched != ui->sourceEdit->viewport())
         return AppBaseDialog::eventFilter(watched, event);
 
@@ -420,7 +447,7 @@ bool ScriptsDialog::eventFilter(QObject *watched, QEvent *event)
         _wheelRemainder %= anglePerStep;
         if (steps) {
             _zoomOffset += steps;
-            updateEditorFont();
+            updateEditorFont(true);
         }
     }
     wheel->accept();
@@ -434,5 +461,5 @@ void ScriptsDialog::resetZoom()
 {
     _zoomOffset = 0;
     _wheelRemainder = 0;
-    updateEditorFont();
+    updateEditorFont(true);
 }

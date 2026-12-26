@@ -14,6 +14,8 @@
 
 class ServerController;
 class QCompleter;
+class QLabel;
+class QTimer;
 namespace Ui {
 class ScriptsDialog;
 }
@@ -40,7 +42,8 @@ protected:
 
 private:
     void updateListFont();
-    void updateEditorFont();
+    void updateEditorFont(bool showZoom = false);
+    void positionZoomOverlay();
     void resetZoom();
     void select(int row);
     void updateDraft();
@@ -65,6 +68,8 @@ private:
     Ui::ScriptsDialog *ui;
     QList<ScriptDefinition> _scripts;
     QCompleter *_completion;
+    QLabel *_zoomOverlay;
+    QTimer *_zoomTimer;
     qreal _zoomOffset = 0;
     int _wheelRemainder = 0;
     bool _loading = false;

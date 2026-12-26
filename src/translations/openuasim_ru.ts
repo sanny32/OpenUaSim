@@ -3680,14 +3680,6 @@
 <context>
     <name>ScriptsDialog</name>
     <message>
-        <source>Reset editor zoom</source>
-        <translation>Сбросить масштаб редактора</translation>
-    </message>
-    <message>
-        <source>Reset zoom to 100% (%1)</source>
-        <translation>Сбросить масштаб до 100% (%1)</translation>
-    </message>
-    <message>
         <source>Scripts</source>
         <translation>Скрипты</translation>
     </message>
