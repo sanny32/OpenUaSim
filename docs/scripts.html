@@ -23,6 +23,8 @@
     <h1>Scripting with JavaScript</h1>
     <p>Start with the tank in the sample project. A few lines of JavaScript will let you open and close its inlet valve with a click.</p>
 
+    <p><a href="javascript-api.html">JavaScript API Reference</a></p>
+
     <h2>Run your first script</h2>
     <ol>
       <li>Start the server. Open <strong>Server → Scripts</strong> and click <strong>New</strong>.</li>
@@ -43,9 +45,9 @@ log.info(open ? "Inlet open" : "Inlet closed");</code></pre>
       <li><strong>Periodic</strong> runs at an interval in milliseconds. Try <code>5000</code> to toggle the valve every five seconds.</li>
       <li><strong>Server start</strong> and <strong>Server stop</strong> run once at the corresponding event.</li>
       <li>For <strong>Client write</strong> or <strong>Value change</strong>, select a variable. Use <code>nodeId</code>, <code>oldValue</code> and <code>value</code> to see what changed.</li>
-      <li><strong>Method call</strong> requires a method. Read its arguments from <code>inputs</code> and return the outputs in the order defined by the method. For a method that echoes one argument, use <code>return { outputs: [inputs[0]] };</code></li>
+      <li>For <strong>Method call</strong>, select a method and <a href="javascript-api.html#method">return its outputs</a> to the client.</li>
     </ul>
-    <p>Click <strong>Apply</strong> after changing the trigger. Keep each run under 100 ms. To remember a value between runs, use <code>state.set("last", value)</code> and <code>state.get("last")</code>.</p>
+    <p>Click <strong>Apply</strong> after changing the trigger.</p>
   </main>
 </body>
 </html>

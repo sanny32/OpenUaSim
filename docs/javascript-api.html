@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JavaScript API Reference · OpenUaSim</title>
+  <meta name="description" content="OpenUaSim JavaScript objects, functions, event parameters, method responses and execution limits.">
+  <link rel="icon" href="favicon-32x32.png">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="stylesheet" href="javascript-api.css">
+  <script defer src="javascript-api.js"></script>
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><img src="icons/logo_app.svg" alt="">OpenUaSim</a>
+      <a class="github-link btn-ghost" href="https://github.com/sanny32/OpenUaSim">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+  <main class="container">
+    <nav aria-label="API reference">
+      <button id="browse" class="btn-ghost" aria-controls="api-menu" aria-expanded="false" hidden>Browse API</button>
+      <div id="api-menu">
+        <input type="search" placeholder="Search API…" aria-label="Search API" hidden>
+        <div class="groups">
+          <div class="group">
+            <h2>Variables</h2>
+            <a href="#ua.exists">ua.exists()</a>
+            <a href="#ua.read">ua.read()</a>
+            <a href="#ua.write">ua.write()</a>
+          </div>
+          <div class="group">
+            <h2>Logging</h2>
+            <a href="#log.info">log.info()</a>
+            <a href="#log.warn">log.warn()</a>
+            <a href="#log.error">log.error()</a>
+          </div>
+          <div class="group">
+            <h2>State</h2>
+            <a href="#state.get">state.get()</a>
+            <a href="#state.set">state.set()</a>
+          </div>
+          <div class="group">
+            <h2>Event context</h2>
+            <a href="#nodeId">nodeId</a>
+            <a href="#oldValue">oldValue</a>
+            <a href="#value">value</a>
+            <a href="#elapsed">elapsed</a>
+            <a href="#dt">dt</a>
+          </div>
+          <div class="group">
+            <h2>Method calls</h2>
+            <a href="#inputs">inputs</a>
+            <a href="#outputs">outputs</a>
+            <a href="#status">status</a>
+          </div>
+          <div class="group">
+            <h2>Other</h2>
+            <a href="#limits">Execution limits</a>
+          </div>
+          <p role="status" hidden>No matches</p>
+        </div>
+      </div>
+    </nav>
+    <article>
+      <h1>JavaScript API Reference</h1>
+      <p>OpenUaSim supplies these objects and parameters on each run. For a first example, see <a href="scripts.html">Scripting with JavaScript</a>.</p>
+      <h2 id="ua">Variables</h2>
+      <section id="ua.exists">
+        <h3><a href="#ua.exists"><code>ua.exists(nodeId)</code></a></h3>
+        <p>Checks whether a variable is available to this script.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>nodeId</code></td><td>string</td><td>The scalar variable’s NodeId. Use <strong>Insert read</strong> in the script editor to get the exact ID.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> <code>true</code> for a known scalar variable, <code>false</code> otherwise.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">const</span> speed = <span class="string">"ns=1;s=Motor_01.Speed"</span>;
+<span class="keyword">if</span> (ua.<span class="call">exists</span>(speed)) {
+    log.<span class="call">info</span>(ua.<span class="call">read</span>(speed));
+}</code></pre>
+        </figure>
+      </section>
+      <section id="ua.read">
+        <h3><a href="#ua.read"><code>ua.read(nodeId)</code></a></h3>
+        <p>Reads from a snapshot taken at the start of this run. If you have already written to the same ID, you get the latest queued value. An unknown ID throws an error.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>nodeId</code></td><td>string</td><td>The scalar variable’s NodeId. Use <strong>Insert read</strong> in the script editor to get the exact ID.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> The variable’s value. <code>Int64</code> and <code>UInt64</code> arrive as decimal strings. <code>DateTime</code> arrives as an ISO 8601 string.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">const</span> speed = ua.<span class="call">read</span>(<span class="string">"ns=1;s=Motor_01.Speed"</span>);
+log.<span class="call">info</span>(<span class="string">"Motor speed: "</span> + speed);</code></pre>
+        </figure>
+      </section>
+      <section id="ua.write">
+        <h3><a href="#ua.write"><code>ua.write(nodeId, value)</code></a></h3>
+        <p>Queues a change. An unknown ID throws an error. OpenUaSim checks all queued writes before applying them. If any value fails conversion, the entire set is discarded.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>nodeId</code></td><td>string</td><td>The scalar variable’s NodeId. Use <strong>Insert read</strong> in the script editor to get the exact ID.</td></tr>
+            <tr><td><code>value</code></td><td>string, boolean or number</td><td>A value compatible with the target type. Numbers must be finite.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> <code>undefined</code>.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">const</span> valve = <span class="string">"ns=1;s=Tank_01.InletValve"</span>;
+ua.<span class="call">write</span>(valve, !ua.<span class="call">read</span>(valve));</code></pre>
+        </figure>
+      </section>
+      <h2 id="log">Logging</h2>
+      <p>The <strong>Log</strong> tab shows the script name with each message. Each run can log up to 100 messages. OpenUaSim truncates each message to 2048 characters.</p>
+      <section id="log.info">
+        <h3><a href="#log.info"><code>log.info(message)</code></a></h3>
+        <p>Records an informational message.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>message</code></td><td>any</td><td>Text to log. OpenUaSim converts the argument to a string.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> <code>undefined</code>.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code>log.<span class="call">info</span>(<span class="string">"Simulation started"</span>);</code></pre>
+        </figure>
+      </section>
+      <section id="log.warn">
+        <h3><a href="#log.warn"><code>log.warn(message)</code></a></h3>
+        <p>Records a warning.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>message</code></td><td>any</td><td>Text to log. OpenUaSim converts the argument to a string.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> <code>undefined</code>.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">if</span> (ua.<span class="call">read</span>(<span class="string">"ns=1;s=Tank_01.Level"</span>) > <span class="number">70</span>) {
+    log.<span class="call">warn</span>(<span class="string">"Tank level is high"</span>);
+}</code></pre>
+        </figure>
+      </section>
+      <section id="log.error">
+        <h3><a href="#log.error"><code>log.error(message)</code></a></h3>
+        <p>Records an error and lets the script continue. To abort the run, throw an exception instead.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>message</code></td><td>any</td><td>Text to log. OpenUaSim converts the argument to a string.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> <code>undefined</code>.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">if</span> (!ua.<span class="call">exists</span>(<span class="string">"ns=1;s=Tank_01.InletValve"</span>)) {
+    log.<span class="call">error</span>(<span class="string">"Inlet valve missing"</span>);
+}</code></pre>
+        </figure>
+      </section>
+      <h2 id="state">State</h2>
+      <p>Each script has its own in-memory state. It clears when the server stops or the script configuration reloads.</p>
+      <section id="state.get">
+        <h3><a href="#state.get"><code>state.get(key)</code></a></h3>
+        <p>Reads a value saved by this script.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>key</code></td><td>string</td><td>A name local to this script.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> The stored value, or <code>undefined</code> for a missing key.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">const</span> count = state.<span class="call">get</span>(<span class="string">"openings"</span>) || <span class="number">0</span>;
+log.<span class="call">info</span>(<span class="string">"Valve openings: "</span> + count);</code></pre>
+        </figure>
+      </section>
+      <section id="state.set">
+        <h3><a href="#state.set"><code>state.set(key, value)</code></a></h3>
+        <p>Stores a value for later runs. To count valve openings, use the <strong>Value change</strong> trigger on <code>Tank_01.InletValve</code>.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>key</code></td><td>string</td><td>A name local to this script.</td></tr>
+            <tr><td><code>value</code></td><td>JSON value</td><td>The value to keep between runs.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Returns</strong> The assigned value.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">if</span> (value) {
+    <span class="keyword">const</span> count = state.<span class="call">get</span>(<span class="string">"openings"</span>) || <span class="number">0</span>;
+    state.<span class="call">set</span>(<span class="string">"openings"</span>, count + <span class="number">1</span>);
+}</code></pre>
+        </figure>
+      </section>
+      <h2 id="context">Event context</h2>
+      <section class="field" id="nodeId">
+        <h3><a href="#nodeId"><code>nodeId</code></a> <small>string</small></h3>
+        <p>The NodeId of the variable or method selected for the trigger.</p>
+      </section>
+      <section class="field" id="oldValue">
+        <h3><a href="#oldValue"><code>oldValue</code></a> <small>variable type</small></h3>
+        <p>The previous value for a <strong>Client write</strong> or <strong>Value change</strong> event.</p>
+      </section>
+      <section class="field" id="value">
+        <h3><a href="#value"><code>value</code></a> <small>variable type</small></h3>
+        <p>The incoming value. A client write can repeat the previous value. A value change fires only when the two differ. Script writes trigger neither event.</p>
+      </section>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code>log.<span class="call">info</span>(nodeId + <span class="string">": "</span> + oldValue + <span class="string">" → "</span> + value);</code></pre>
+        </figure>
+      <section class="field" id="elapsed">
+        <h3><a href="#elapsed"><code>elapsed</code></a> <small>seconds</small></h3>
+        <p>Time since OpenUaSim activated the scripts.</p>
+      </section>
+      <section class="field" id="dt">
+        <h3><a href="#dt"><code>dt</code></a> <small>seconds</small></h3>
+        <p>Time since this script’s previous run started. On the first run, it equals <code>elapsed</code>.</p>
+      </section>
+      <h2 id="method">Method calls</h2>
+      <p>One enabled script can handle a method in place of its configured scenario. Read the arguments from <code>inputs</code> and return an object with the fields below.</p>
+      <section class="field" id="inputs">
+        <h3><a href="#inputs"><code>inputs</code></a> <small>array</small></h3>
+        <p>The client’s arguments in signature order. The first is <code>inputs[0]</code>.</p>
+      </section>
+      <section class="field" id="outputs">
+        <h3><a href="#outputs"><code>outputs</code></a> <small>return field · array</small></h3>
+        <p>Supply one scalar value per output in signature order. Omit this field if the method has no outputs.</p>
+      </section>
+      <section class="field" id="status">
+        <h3><a href="#status"><code>status</code></a> <small>return field · string</small></h3>
+        <p>Defaults to <code>Good</code>. A bad status ends the call without applying writes or saving state.</p>
+      </section>
+      <p>The <a href="method-scenarios.html">SetInlet method</a> takes a Boolean and returns the new valve state.</p>
+        <figure>
+          <figcaption>Example</figcaption>
+          <pre><code><span class="keyword">const</span> valve = <span class="string">"ns=1;s=Tank_01.InletValve"</span>;
+<span class="keyword">if</span> (!ua.<span class="call">exists</span>(valve)) {
+    <span class="keyword">return</span> { status: <span class="string">"BadInvalidState"</span> };
+}
+ua.<span class="call">write</span>(valve, inputs[<span class="number">0</span>]);
+<span class="keyword">return</span> { outputs: [ua.<span class="call">read</span>(valve)] };</code></pre>
+        </figure>
+      <h2 id="limits">Execution limits</h2>
+      <p>Each run has 100 ms to finish. On timeout or an uncaught exception, OpenUaSim discards pending writes, state changes and queued messages, then logs the error. A failed periodic script stops its timer.</p>
+    </article>
+  </main>
+</body>
+</html>
