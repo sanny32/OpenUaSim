@@ -267,6 +267,9 @@
     function setTheme(theme) {
       var dark = theme === "dark";
       shot.src = dark ? "assets/app-dark.png" : "assets/app-light.png";
+      shot.alt = dark
+        ? "OpenUaSim Objects tab with motor speed, simulation properties and event log"
+        : "OpenUaSim Overview tab with server status, script activity and event log";
       setButtonsState(darkButtons, dark);
       setButtonsState(lightButtons, !dark);
     }
