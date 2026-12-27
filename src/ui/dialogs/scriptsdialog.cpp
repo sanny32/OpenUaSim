@@ -130,6 +130,10 @@ ScriptsDialog::ScriptsDialog(ServerController &controller, TreeModel &tree, cons
     connect(ui->variables, &QLineEdit::textChanged, this, [this](const QString &text) {
         ui->insertButton->setEnabled(!text.trimmed().isEmpty());
     });
+    ui->addButton->setIcon(AppIcons::icon(QStringLiteral("add-circle")));
+    ui->removeButton->setIcon(AppIcons::statusIcon(QStringLiteral("trash"), StatusKind::Error));
+    ui->checkButton->setIcon(AppIcons::icon(QStringLiteral("check")));
+    ui->runButton->setIcon(AppIcons::icon(QStringLiteral("play")));
     const auto treeIcon = AppIcons::icon(QStringLiteral("list-tree"));
     ui->browseVariable->setIcon(treeIcon);
     ui->browseTarget->setIcon(treeIcon);

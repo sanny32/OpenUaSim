@@ -269,6 +269,13 @@ private slots:
         ServerController controller;
         TreeModel tree;
         ScriptsDialog dialog(controller, tree, {});
+        for (const auto *name : { "addButton", "removeButton", "checkButton", "runButton" }) {
+            const auto *button = child<QPushButton>(dialog, name);
+            QVERIFY2(!button->icon().pixmap(16, 16).isNull(), name);
+            QVERIFY2(!button->text().isEmpty(), name);
+        }
+        for (const auto *name : { "duplicateButton", "importButton", "exportButton", "insertButton" })
+            QVERIFY2(child<QPushButton>(dialog, name)->icon().isNull(), name);
         child<QPushButton>(dialog, "addButton")->click();
         auto *source = child<QPlainTextEdit>(dialog, "sourceEdit");
         auto *list = child<QListWidget>(dialog, "scripts");
