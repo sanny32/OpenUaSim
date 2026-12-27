@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal Simulation · OpenUaSim</title>
+  <meta name="description" content="Set the range and timing of a simulated motor speed and try other waveforms.">
+  <link rel="icon" href="favicon-32x32.png">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><img src="icons/logo_app.svg" alt="">OpenUaSim</a>
+      <a class="github-link btn-ghost" href="https://github.com/sanny32/OpenUaSim">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+  <main class="container">
+    <h1>Signal Simulation</h1>
+    <p>Suppose you want a motor to run at 1200 rpm on average and vary by 200 rpm in either direction. A sine wave gives you a smooth cycle from 1000 to 1400 and back.</p>
+
+    <h2>Set up the signal</h2>
+    <p>In the <a href="getting-started.html">sample project</a>, open <strong>Objects</strong> and select <strong>FactoryLine_01 → Motor_01 → Speed</strong>. This variable holds a single <code>Double</code> value. Simulation works with scalars only.</p>
+    <ol>
+      <li>Set <strong>Simulation</strong> to <strong>Sine wave</strong>.</li>
+      <li>Enter <code>1200</code> for <strong>Offset</strong> and <code>200</code> for <strong>Amplitude</strong>.</li>
+      <li>Set <strong>Period</strong> to <code>10000 ms</code> and <strong>Update Interval</strong> to <code>100 ms</code>. Click <strong>Apply</strong>.</li>
+    </ol>
+    <p>With the server running, subscribe to <strong>Speed</strong>. One full cycle takes ten seconds. The server updates the value ten times a second. If your client shows only a few points per cycle, check its sampling interval.</p>
+
+    <h2>Try a different pattern</h2>
+    <ul>
+      <li><strong>Square wave</strong> switches between 1000 and 1400 with the same settings. Each level lasts five seconds.</li>
+      <li><strong>Ramp</strong> climbs steadily from the low end of the range, then jumps back to the start.</li>
+      <li><strong>Value list</strong> lets you choose each reading. Enter <code>0;600;1200;600</code> in <strong>Values</strong> and set the update interval to one second. The sequence repeats every four seconds.</li>
+    </ul>
+    <p>To control the value yourself, set <strong>Simulation</strong> to <strong>None</strong> and click <strong>Apply</strong>. Otherwise the next update can overwrite a value you write from a client.</p>
+  </main>
+</body>
+</html>
