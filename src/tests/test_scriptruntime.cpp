@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 OpenUaSim contributors
 // SPDX-License-Identifier: MIT
 
+#include <QFile>
 #include <QTest>
 #include "scripting/scriptruntime.h"
 
@@ -9,6 +10,24 @@ class TestScriptRuntime : public QObject
     Q_OBJECT
 
 private slots:
+    void guideExample()
+    {
+        QFile guide(QFINDTESTDATA("../../docs/scripts.html"));
+        QVERIFY2(guide.open(QIODevice::ReadOnly), qPrintable(guide.errorString()));
+        const auto html = QString::fromUtf8(guide.readAll());
+        const auto source = html.section("<pre><code>", 1, 1).section("</code></pre>", 0, 0);
+        const QString valve = "ns=1;s=Tank_01.InletValve";
+        ScriptRuntime::Context context;
+        for (bool open : { false, true }) {
+            context.values[valve] = open;
+            const auto result = ScriptRuntime::run(source, context);
+            QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+            QCOMPARE(result.writes.value(valve), QVariant(!open));
+            QCOMPARE(result.messages.size(), 1);
+            QCOMPARE(result.messages.first().toList().value(1).toString(), open ? "Inlet closed" : "Inlet open");
+        }
+    }
+
     void events()
     {
         ScriptRuntime::Context context;

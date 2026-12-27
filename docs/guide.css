@@ -1,0 +1,30 @@
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  transition: background 0.15s, border-color 0.15s;
+}
+.container { max-width: 800px; }
+main.container { padding-block: 44px 72px; }
+h1, h2, strong { color: var(--heading); }
+h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.03em; }
+h2 { margin-top: 32px; font-size: 1.35rem; }
+p, ul, ol { margin-top: 14px; }
+ul, ol { padding-left: 1.4em; }
+li + li { margin-top: 10px; }
+li::marker { color: var(--icon-color); font-weight: 600; }
+code { font: 0.94em/1.65 Menlo, Consolas, monospace; color: var(--link); overflow-wrap: anywhere; }
+pre {
+  margin: 20px 0;
+  padding: 18px;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+pre code { color: var(--heading); }

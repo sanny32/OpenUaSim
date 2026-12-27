@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scripting with JavaScript · OpenUaSim</title>
+  <meta name="description" content="Write your first OpenUaSim script, read and update OPC UA variables, and run code on a timer or in response to a client.">
+  <link rel="icon" href="favicon-32x32.png">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><img src="icons/logo_app.svg" alt="">OpenUaSim</a>
+      <a class="github-link btn-ghost" href="https://github.com/sanny32/OpenUaSim">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+  <main class="container">
+    <h1>Scripting with JavaScript</h1>
+    <p>Start with the tank in the sample project. A few lines of JavaScript will let you open and close its inlet valve with a click.</p>
+
+    <h2>Run your first script</h2>
+    <ol>
+      <li>Start the server. Open <strong>Server → Scripts</strong> and click <strong>New</strong>.</li>
+      <li>Name the script <strong>Toggle inlet</strong>, check <strong>Enabled</strong> and leave the trigger on <strong>Manual</strong>.</li>
+      <li>Paste the code below into the editor. OpenUaSim supplies the function wrapper.</li>
+    </ol>
+    <pre><code>const valve = "ns=1;s=Tank_01.InletValve";
+const open = !ua.read(valve);
+ua.write(valve, open);
+log.info(open ? "Inlet open" : "Inlet closed");</code></pre>
+    <p>Click <strong>Check syntax</strong>, then <strong>Apply</strong> and <strong>Run</strong>. Run it again. The <strong>Log</strong> tab should show both messages. Save the project to keep the script.</p>
+
+    <h2>Use your own variables</h2>
+    <p>Find a variable by name or browse the tree below the editor. Click <strong>Insert read</strong> to insert <code>ua.read("…")</code> with the right NodeId. Use the same ID with <code>ua.write(id, value)</code>. The value must match the variable’s type.</p>
+
+    <h2>Choose when to run</h2>
+    <ul>
+      <li><strong>Periodic</strong> runs at an interval in milliseconds. Try <code>5000</code> to toggle the valve every five seconds.</li>
+      <li><strong>Server start</strong> and <strong>Server stop</strong> run once at the corresponding event.</li>
+      <li>For <strong>Client write</strong> or <strong>Value change</strong>, select a variable. Use <code>nodeId</code>, <code>oldValue</code> and <code>value</code> to see what changed.</li>
+      <li><strong>Method call</strong> requires a method. Read its arguments from <code>inputs</code> and return the outputs in the order defined by the method. For a method that echoes one argument, use <code>return { outputs: [inputs[0]] };</code></li>
+    </ul>
+    <p>Click <strong>Apply</strong> after changing the trigger. Keep each run under 100 ms. To remember a value between runs, use <code>state.set("last", value)</code> and <code>state.get("last")</code>.</p>
+  </main>
+</body>
+</html>
