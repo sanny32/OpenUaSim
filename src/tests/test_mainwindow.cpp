@@ -852,6 +852,7 @@ private slots:
     void refusedEndpointChangeShowsMessage();
     void titleShowsDocumentAndChanges();
     void savesAndOpensProjectFiles();
+    void recentProjects();
     void openFailureShowsMessage();
     void closingAsksAboutUnsavedChanges();
     void importsAndExportsModels();
@@ -1715,6 +1716,40 @@ void TestMainWindow::savesAndOpensProjectFiles()
     QVERIFY(window.openProjectFile(fileName));
     QVERIFY(!ProjectNodes::find(controller.project().nodes, QStringLiteral("ns=1;s=Pump_01")));
     QCOMPARE(child<QTreeView>(window, "variablesView")->model()->rowCount(), 3);
+}
+
+///
+/// \brief Verifies history ordering, failed opens and reopening a path with a menu mnemonic.
+///
+void TestMainWindow::recentProjects()
+{
+    SettingsStore().remove(QStringLiteral("project/recentFiles"));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    ServerController controller;
+    ProjectDocument document(&controller);
+    document.newProject();
+    MainWindow window;
+    window.setController(&controller);
+    window.setDocument(&document);
+    auto *file = child<QMenu>(window, "menuFile");
+    auto *recent = child<QMenu>(window, "menuRecent");
+    emit file->aboutToShow();
+    QVERIFY(!recent->isEnabled());
+    for (int i = 0; i <= 10; ++i)
+        QVERIFY(document.saveAs(directory.filePath(QStringLiteral("A&B%1.ouasim").arg(i))));
+    QVERIFY(document.save());
+    QVERIFY(!document.open(directory.filePath("missing.ouasim")));
+    emit file->aboutToShow();
+    QVERIFY(recent->isEnabled());
+    QCOMPARE(recent->actions().size(), 10);
+    QVERIFY(recent->actions().first()->text().endsWith("A&&B10.ouasim"));
+    QVERIFY(recent->actions().last()->text().endsWith("A&&B1.ouasim"));
+    recent->actions().last()->trigger();
+    QTRY_COMPARE(document.fileName(), directory.filePath("A&B1.ouasim"));
+    emit file->aboutToShow();
+    QCOMPARE(recent->actions().size(), 10);
+    QVERIFY(recent->actions().first()->text().endsWith("A&&B1.ouasim"));
 }
 
 void TestMainWindow::openFailureShowsMessage()

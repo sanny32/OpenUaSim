@@ -1177,6 +1177,10 @@
         <translation>&amp;Файл</translation>
     </message>
     <message>
+        <source>&amp;Recent</source>
+        <translation>&amp;Недавние проекты</translation>
+    </message>
+    <message>
         <source>&amp;Server</source>
         <translation>&amp;Сервер</translation>
     </message>

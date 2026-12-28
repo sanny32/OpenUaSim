@@ -13,6 +13,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDir>
 #include <QFileDialog>
 #include <QDesktopServices>
 #include <QUrl>
@@ -148,6 +149,7 @@ MainWindow::MainWindow(AppTheme *theme, QWidget *parent)
     connect(ui->logPage, &LogPage::exportRequested, this, &MainWindow::exportLog);
     connect(ui->sessionsPage, &SessionsPage::subscriptionsRequested, this, &MainWindow::showSubscriptions);
     handleTabChange(ui->tabWidget->currentIndex());
+    connect(ui->menuFile, &QMenu::aboutToShow, this, &MainWindow::updateRecentProjects);
     restoreSettings();
 }
 
@@ -404,6 +406,20 @@ void MainWindow::setDocument(ProjectDocument *document)
     connect(document, &ProjectDocument::fileNameChanged, this, &MainWindow::updateWindowTitle);
     connect(document, &ProjectDocument::modifiedChanged, this, &MainWindow::updateWindowTitle);
     updateWindowTitle();
+}
+
+///
+/// \brief Refreshes the history when File opens so other windows' changes are visible.
+///
+void MainWindow::updateRecentProjects()
+{
+    ui->menuRecent->clear();
+    const auto files = ProjectDocument::recentFiles();
+    ui->menuRecent->setEnabled(_document && !files.isEmpty());
+    for (const auto &path : files) {
+        const auto label = QDir::toNativeSeparators(path).replace("&", "&&");
+        ui->menuRecent->addAction(label, this, [this, path] { requestProject(path); });
+    }
 }
 
 ///

@@ -206,6 +206,7 @@ private:
     void offerRestartIfRequired();
     void newProject();
     void openProject();
+    void updateRecentProjects();
     bool saveProject();
     bool saveProjectAs();
     void updateWindowTitle();

@@ -18,6 +18,7 @@
 namespace {
 
 const QString kLastFileKey = QStringLiteral("project/lastFile");
+const QString kRecentFilesKey = QStringLiteral("project/recentFiles");
 
 }
 
@@ -185,10 +186,28 @@ void ProjectDocument::markModified()
 }
 
 ///
-/// \brief Remembers a file for openLast().
+/// \brief Returns absolute project paths in most recently used order.
+///
+QStringList ProjectDocument::recentFiles()
+{
+    return SettingsStore().value(kRecentFilesKey).toStringList();
+}
+
+///
+/// \brief Keeps startup and recent projects in sync after a successful open or save.
 /// \param fileName Path opened or saved.
 ///
 void ProjectDocument::rememberFile(const QString &fileName) const
 {
-    SettingsStore().setValue(kLastFileKey, QFileInfo(fileName).absoluteFilePath());
+    const QString path = QFileInfo(fileName).absoluteFilePath();
+    auto files = recentFiles();
+#ifdef Q_OS_WIN
+    files.removeIf([&path](const QString &file) { return file.compare(path, Qt::CaseInsensitive) == 0; });
+#else
+    files.removeAll(path);
+#endif
+    files.prepend(path);
+    SettingsStore settings;
+    settings.setValue(kLastFileKey, path);
+    settings.setValue(kRecentFilesKey, files.mid(0, 10));
 }
