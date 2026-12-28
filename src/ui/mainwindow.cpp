@@ -27,6 +27,7 @@
 #include "alarmdialog.h"
 #include "appicons.h"
 #include "applanguage.h"
+#include "appstyle.h"
 #include "apptheme.h"
 #include "certificateactions.h"
 #include "messagedialog.h"
@@ -569,7 +570,6 @@ void MainWindow::setupActions()
     connect(scriptMenu, &QMenu::triggered, this, &MainWindow::runManualScript);
     connect(ui->runScriptButton, &QToolButton::clicked, ui->actionRunScript, &QAction::trigger);
     connect(ui->actionRunScript, &QAction::triggered, this, &MainWindow::runSelectedScript);
-    connect(ui->actionRunScript, &QAction::enabledChanged, ui->runScriptButton, &QWidget::setEnabled);
     connect(ui->addNodeButton, &QPushButton::clicked, ui->actionAddNode, &QAction::trigger);
     connect(ui->importModelButton, &QPushButton::clicked, ui->actionImportModel, &QAction::trigger);
     connect(ui->saveButton, &QPushButton::clicked, ui->actionSaveProject, &QAction::trigger);
@@ -822,11 +822,21 @@ void MainWindow::updateScriptMenu()
 void MainWindow::updateScriptButton()
 {
     auto *button = ui->runScriptButton;
-    const auto *selected = button->menu()->defaultAction();
-    ui->actionRunScript->setEnabled(_controller && _controller->isRunning() && !_runningScript
-                                    && button->menu()->actions().size() > 1);
-    button->setToolTip(selected ? tr("Run %1 (F6)").arg(QString(selected->text()).replace("&&", "&"))
-                                : tr("Choose a script to run (F6)"));
+    auto *menu = button->menu();
+    const bool available = _controller && !_runningScript;
+    const bool canRun = available && _controller->isRunning() && menu->actions().size() > 1;
+    ui->actionRunScript->setEnabled(canRun);
+    button->setEnabled(available);
+    button->setProperty(AppStyle::menuOnlyProperty, available && !canRun);
+    button->update();
+    for (QAction *action : menu->actions()) {
+        if (action != ui->actionScripts && !action->isSeparator())
+            action->setEnabled(canRun);
+    }
+    const auto *selected = menu->defaultAction();
+    button->setToolTip(canRun ? (selected ? tr("Run %1 (F6)").arg(QString(selected->text()).replace("&&", "&"))
+                                          : tr("Choose a script to run (F6)"))
+                              : ui->actionScripts->text());
 }
 
 ///
@@ -834,9 +844,9 @@ void MainWindow::updateScriptButton()
 ///
 void MainWindow::runSelectedScript()
 {
-    auto *button = ui->runScriptButton;
-    if (!button->isEnabled())
+    if (!ui->actionRunScript->isEnabled())
         return;
+    auto *button = ui->runScriptButton;
     if (auto *action = button->menu()->defaultAction())
         runManualScript(action);
     else
@@ -848,7 +858,7 @@ void MainWindow::runSelectedScript()
 ///
 void MainWindow::runManualScript(QAction *action)
 {
-    if (action == ui->actionScripts || !ui->runScriptButton->isEnabled() || _runningScript)
+    if (action == ui->actionScripts || !ui->actionRunScript->isEnabled() || _runningScript)
         return;
     _lastScript = action->data().toUuid();
     ui->runScriptButton->menu()->setDefaultAction(action);

@@ -289,6 +289,7 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     }
 
     const bool enabled = button->state.testFlag(State_Enabled);
+    const bool menuOnly = enabled && widget && widget->property(menuOnlyProperty).toBool();
     const QPalette::ColorGroup group = enabled ? QPalette::Active : QPalette::Disabled;
     const QColor foreground = button->palette.color(group, QPalette::ButtonText);
     painter->save();
@@ -298,11 +299,15 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     if (button->toolButtonStyle == Qt::ToolButtonTextBesideIcon) {
         QStyleOptionButton push;
         push.QStyleOption::operator=(*button);
+        if (menuOnly && !button->activeSubControls.testFlag(SC_ToolButtonMenu)
+            && !button->state.testFlag(State_On)) {
+            push.state &= ~(State_MouseOver | State_Sunken);
+        }
         push.icon = button->icon;
         push.iconSize = button->iconSize;
         push.text = button->text;
         const QRect main = subControlRect(control, button, SC_ToolButton, widget);
-        drawToolbarButton(push, main, painter, widget);
+        drawToolbarButton(push, main, painter, widget, !menuOnly);
         const QRect menu = subControlRect(control, button, SC_ToolButtonMenu, widget);
         const int edge = button->direction == Qt::RightToLeft ? menu.right() : menu.left();
         painter->setPen(withAlpha(foreground, enabled ? 55 : 30));
@@ -788,11 +793,13 @@ void AppStyle::drawTabShape(const QStyleOption *option, QPainter *painter) const
 /// \brief Shares the push button frame while reserving the menu area on split buttons.
 ///
 void AppStyle::drawToolbarButton(const QStyleOptionButton &button, const QRect &labelRect,
-                                 QPainter *painter, const QWidget *widget) const
+                                 QPainter *painter, const QWidget *widget, bool labelEnabled) const
 {
     proxy()->drawControl(CE_PushButtonBevel, &button, painter, widget);
     QStyleOptionButton label(button);
     label.rect = labelRect;
+    if (!labelEnabled)
+        label.state &= ~State_Enabled;
     drawToolbarButtonLabel(&label, painter);
     if (button.state.testFlag(State_HasFocus)) {
         QStyleOptionFocusRect focus;

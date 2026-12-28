@@ -24,7 +24,8 @@ class QStyleOptionViewItem;
 ///   which stays subtle in both themes unlike QFrame::HLine;
 /// - \c accent ("success") on a QPushButton draws a tinted, outlined button; ("primary") fills it with
 ///   a gradient of the palette accent for the main action of a dialog;
-/// - \c toolbar (bool) on a QPushButton, QToolButton or QLineEdit makes it larger, for the main toolbar.
+/// - \c toolbar (bool) on a QPushButton, QToolButton or QLineEdit makes it larger, for the main toolbar;
+/// - \c menuOnly (bool) on a toolbar QToolButton draws its main action disabled while keeping the menu arrow active.
 ///
 /// Tab bars draw separate tabs with the selected one filled in the accent colour, and check
 /// boxes draw as accent-filled rounded squares.
@@ -42,6 +43,8 @@ public:
     static constexpr const char *separatorProperty = "separator";
     /// \brief Name of the bool property marking a push button, tool button or line edit of the main toolbar.
     static constexpr const char *toolbarProperty = "toolbar";
+    /// \brief Name of the bool property marking a toolbar split button whose main action is disabled.
+    static constexpr const char *menuOnlyProperty = "menuOnly";
     /// \brief Name of the string property selecting a push button accent.
     static constexpr const char *accentProperty = "accent";
 
@@ -179,7 +182,7 @@ private:
     void drawPrimaryButton(const QStyleOption *option, QPainter *painter) const;
     void drawTabShape(const QStyleOption *option, QPainter *painter) const;
     void drawToolbarButton(const QStyleOptionButton &button, const QRect &labelRect,
-                           QPainter *painter, const QWidget *widget) const;
+                           QPainter *painter, const QWidget *widget, bool labelEnabled = true) const;
     void drawToolbarButtonLabel(const QStyleOptionButton *button, QPainter *painter) const;
     void setKeyboardCues(bool on);
     static bool followsBranchIndicator(const QStyleOptionViewItem *item, const QWidget *widget);

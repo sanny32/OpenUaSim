@@ -916,6 +916,22 @@ void TestWidgets::toolbarScriptMenuGeometry()
         QCOMPARE(style.hitTestComplexControl(QStyle::CC_ToolButton, &option, arrow.center(), &button),
                  QStyle::SC_ToolButtonMenu);
     }
+    button.setLayoutDirection(Qt::LeftToRight);
+    QStyleOptionToolButton option;
+    option.initFrom(&button);
+    option.features = QStyleOptionToolButton::MenuButtonPopup | QStyleOptionToolButton::HasMenu;
+    const auto arrow = style.subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButtonMenu, &button);
+    const auto main = style.subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButton, &button);
+    button.setEnabled(true);
+    const QImage enabledMain = button.grab(main).toImage();
+    const QImage enabledArrow = button.grab(arrow).toImage();
+    button.setEnabled(false);
+    const QImage disabledArrow = button.grab(arrow).toImage();
+    button.setEnabled(true);
+    button.setProperty(AppStyle::menuOnlyProperty, true);
+    QVERIFY(button.grab(main).toImage() != enabledMain);
+    QCOMPARE(button.grab(arrow).toImage(), enabledArrow);
+    QVERIFY(enabledArrow != disabledArrow);
 }
 
 void TestWidgets::appStyleSpacesToolbarButtonLabels()
