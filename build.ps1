@@ -193,8 +193,10 @@ function Get-InstalledQt {
         foreach ($compiler in $preferredCompilers) {
             $compilerDir = Join-Path $candidate.FullName $compiler
             $qmake       = Join-Path $compilerDir "bin\qmake.exe"
-            $linguistCfg   = Join-Path $compilerDir "lib\cmake\Qt6LinguistTools\Qt6LinguistToolsConfig.cmake"
-            if ((Test-Path $qmake) -and (Test-Path $linguistCfg)) {
+            $linguistCfg = Join-Path $compilerDir "lib\cmake\Qt6LinguistTools\Qt6LinguistToolsConfig.cmake"
+            $qmlCfg      = Join-Path $compilerDir "lib\cmake\Qt6Qml\Qt6QmlConfig.cmake"
+            $svgCfg      = Join-Path $compilerDir "lib\cmake\Qt6Svg\Qt6SvgConfig.cmake"
+            if ((Test-Path $qmake) -and (Test-Path $linguistCfg) -and (Test-Path $qmlCfg) -and (Test-Path $svgCfg)) {
                 return @{
                     Version  = $candidate.Name
                     Arch     = "win64_$compiler"
@@ -513,8 +515,14 @@ if ($cmakeNeedsInstall) {
 Write-Host ""
 Write-Host "Checking for Qt..."
 $QtDir = "C:\Qt\$QtVersion\$Compiler"
-if (-not (Test-Path (Join-Path $QtDir "bin\qmake.exe")) -or
-    -not (Test-Path (Join-Path $QtDir "lib\cmake\Qt6LinguistTools\Qt6LinguistToolsConfig.cmake"))) {
+$qtRequiredFiles = @(
+    "bin\qmake.exe",
+    "lib\cmake\Qt6LinguistTools\Qt6LinguistToolsConfig.cmake",
+    "lib\cmake\Qt6Qml\Qt6QmlConfig.cmake",
+    "lib\cmake\Qt6Svg\Qt6SvgConfig.cmake"
+)
+$qtMissing = $qtRequiredFiles | Where-Object { -not (Test-Path (Join-Path $QtDir $_)) }
+if ($qtMissing) {
     Initialize-Aqt
     Write-Host "Downloading Qt $QtVersion ($Compiler)..."
     python -m aqt install-qt windows desktop $QtVersion $QtArch --outputdir C:\Qt
@@ -524,8 +532,9 @@ if (-not (Test-Path (Join-Path $QtDir "bin\qmake.exe")) -or
         exit 1
     }
 }
-if (-not (Test-Path (Join-Path $QtDir "lib\cmake\Qt6LinguistTools\Qt6LinguistToolsConfig.cmake"))) {
-    Write-Error "Qt LinguistTools was not found in $QtDir. Install the Qt tools for this kit."
+$qtMissing = $qtRequiredFiles | Where-Object { -not (Test-Path (Join-Path $QtDir $_)) }
+if ($qtMissing) {
+    Write-Error "Required Qt components are missing in $QtDir ($($qtMissing -join ', ')). Install Qt Declarative, SVG, and LinguistTools for this kit."
     exit 1
 }
 Write-Host "Found Qt: $QtDir"
@@ -564,7 +573,8 @@ if ($ninjaCommand) {
     Write-Host "Found Ninja: $(Join-Path $ninjaDir 'ninja.exe')"
 }
 $QtBin = Join-Path $QtDir "bin"
-$env:PATH = "$QtBin;$env:PATH"
+$OpenSslBin = Join-Path $OpenSslRoot "bin"
+$env:PATH = "$QtBin;$OpenSslBin;$env:PATH"
 
 Write-Host ""
 Import-VisualStudioEnvironment -VsPath $vsPath

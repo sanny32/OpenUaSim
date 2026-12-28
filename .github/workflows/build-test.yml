@@ -6,9 +6,12 @@ on:
     paths:
       - 'src/**'
       - 'examples/nodesets/**'
+      - 'build.ps1'
+      - 'build.sh'
       - '.github/workflows/build-test.yml'
       - '.github/actions/drop-stale-caches/**'
       - '.github/linux/**'
+      - '.github/windows/**'
       - 'tools/package_version.sh'
       - 'tools/check_glibc_floor.sh'
       - '!**/*.md'

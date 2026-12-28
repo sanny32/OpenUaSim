@@ -19,7 +19,7 @@ foreach ($statement in $ast.EndBlock.Statements) {
 
 function Get-ChildItem {
     param($Path, [switch]$Directory, $ErrorAction)
-    @('6.8.3', '6.9.3', '6.10.0') | ForEach-Object {
+    @('6.8.3', '6.9.3', '6.10.0', '6.11.0', '6.12.0') | ForEach-Object {
         [pscustomobject]@{ Name = $_; FullName = "C:\Qt\$_" }
     }
 }
@@ -27,15 +27,19 @@ function Test-Path {
     param($Path)
     if ($Path -eq 'C:\Qt') { return $true }
     if ($Path -match '6\.10\.0.*Qt6LinguistTools') { return $false }
+    if ($Path -match '6\.11\.0.*Qt6Qml') { return $false }
+    if ($Path -match '6\.12\.0.*Qt6Svg') { return $false }
     return $true
 }
 
 $qt = Get-InstalledQt -Minimum ([version]'6.9')
 if ($qt.Version -ne '6.9.3' -or $qt.Compiler -ne 'msvc2022_64') {
-    throw 'Qt discovery failed to skip an incomplete newer kit'
+    throw 'Qt discovery failed to skip incomplete newer kits'
 }
-if (Get-InstalledQt -Minimum ([version]'6.11')) { throw 'Qt below minimum accepted' }
-if (Get-InstalledQt -Minimum ([version]'6.10')) { throw 'Qt without LinguistTools accepted' }
+if (Get-InstalledQt -Minimum ([version]'6.13')) { throw 'Qt below minimum accepted' }
+if (Get-InstalledQt -Minimum ([version]'6.10')) { throw 'Qt without LinguistTools, Qml, or Svg accepted' }
+if (Get-InstalledQt -Minimum ([version]'6.11')) { throw 'Qt without Qml or Svg accepted' }
+if (Get-InstalledQt -Minimum ([version]'6.12')) { throw 'Qt without Svg accepted' }
 
 function Invoke-AqtList {
     param([string[]]$Arguments)

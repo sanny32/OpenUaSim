@@ -108,10 +108,10 @@ version without an automatic suffix. A tag build uses that tag's version.
 | macOS 13+ | Apple silicon | `ouasim-<version>-macos-arm64.dmg` |
 | Linux, glibc 2.28+ | x86-64 | DEB, RPM, AppImage |
 
-Packages include Qt and OpenSSL runtime libraries, license texts and a SHA-256
-checksum. Download them from the workflow's artifacts. Tag builds also attach
-the package and checksum to a **draft** GitHub Release. Linux release attachments
-are gated on package installation and runtime dependency checks in clean containers.
+Packages include Qt and OpenSSL runtime libraries and license texts. Download
+them from the workflow's artifacts. Tag builds also attach the package to a
+**draft** GitHub Release. Linux release attachments are gated on package
+installation and runtime dependency checks in clean containers.
 
 Linux builds use Ubuntu 20.04 with Qt 6.9.3 and check every staged application and
 shared library against the glibc 2.28 symbol limit. DEB and RPM keep bundled
