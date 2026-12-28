@@ -58,7 +58,7 @@ public:
     QString scriptTarget(const QString &reference) const;
 
     ///
-    /// \brief Returns portable script keys for managed scalar variables.
+    /// \brief Returns live scalar values keyed by portable script references.
     ///
     QVariantMap scriptValues() const;
 
@@ -302,6 +302,7 @@ private:
     void registerVariable(QUaBaseDataVariable *variable, const NodeDefinition &node, const QString &path,
                           QStringList &problems);
     void observeVariable(QUaBaseDataVariable *variable, const QString &nodeId);
+    QUaBaseDataVariable *scriptVariable(const QString &nodeId) const;
     void handleValueChanged(const QVariant &value, const bool &networkChange);
 
     void applyIcon(const QString &nodeId, QUaBaseDataVariable &variable, const QString &icon);
@@ -314,6 +315,7 @@ private:
     QSet<QString> _publishedIcons;
     QList<QPointer<QUaNode>> _roots;
     QHash<QString, QPointer<QUaBaseDataVariable>> _variables;
+    QHash<QString, QPointer<QUaBaseDataVariable>> _scriptImports;
     QList<QPointer<QUaBaseDataVariable>> _observedVariables;
     QHash<QString, VariableShape> _shapes;
     QHash<QString, VariableInfo::Quality> _qualities;

@@ -435,6 +435,35 @@ private slots:
     }
 
     ///
+    /// \brief Finding a visible variable must not depend on its eligibility for script writes.
+    ///
+    void searchScriptTree()
+    {
+        TreeNode variable;
+        variable.kind = TreeNode::Kind::Variable;
+        variable.text = "DO3_09.ADT_STATUS";
+        variable.id = "ns=2;i=5042";
+        TreeNode folder;
+        folder.text = "DO3_09";
+        folder.children = { variable };
+        TreeModel tree;
+        tree.setNodes({ folder });
+        ScriptNodeDialog picker(tree, {}, ScriptNodeDialog::Mode::Variable, nullptr);
+        auto *search = child<QLineEdit>(picker, "searchEdit");
+        auto *view = child<QTreeView>(picker, "nodeTree");
+        picker.show();
+        search->setText("do3");
+        QTRY_COMPARE(view->currentIndex().data().toString(), variable.text);
+        QVERIFY(view->isExpanded(view->currentIndex().parent()));
+        QVERIFY(picker.reference().isEmpty());
+        QVERIFY(!child<QDialogButtonBox>(picker, "buttons")->button(QDialogButtonBox::Ok)->isEnabled());
+        search->setText("missing");
+        QTRY_COMPARE(view->model()->rowCount(), 0);
+        search->setText("I=5042");
+        QTRY_COMPARE(view->currentIndex().data().toString(), variable.text);
+    }
+
+    ///
     /// \brief Checks selection by name, manual input and method-specific suggestions.
     ///
     void scriptNodeFields()

@@ -47,7 +47,7 @@ public:
 
 protected:
     ///
-    /// \brief Empty folders remain visible in browse mode only.
+    /// \brief Search all visible variables, including those unavailable for script bindings.
     ///
     bool filterAcceptsRow(int row, const QModelIndex &parent) const override
     {
@@ -61,8 +61,10 @@ protected:
             return false;
         const auto id = node.data(ItemRoles::Id).toString();
         const auto target = _targets.constFind(id);
-        return target != _targets.cend() && (_query.isEmpty() || matchesScriptNode(*target, id, _query)
-            || node.data().toString().contains(_query, Qt::CaseInsensitive));
+        if (target == _targets.cend())
+            return _mode == Mode::Variable && matchesScriptNode({ node.data().toString(), {} }, id, _query);
+        return _query.isEmpty() || matchesScriptNode(*target, id, _query)
+            || node.data().toString().contains(_query, Qt::CaseInsensitive);
     }
 
 private:

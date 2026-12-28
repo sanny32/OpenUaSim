@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <QTest>
+#include "project/projectfile.h"
 #include "scripting/scriptruntime.h"
 
 class TestScriptRuntime : public QObject
@@ -9,6 +10,52 @@ class TestScriptRuntime : public QObject
     Q_OBJECT
 
 private slots:
+    ///
+    /// \brief Exercises the tank example with the variable values stored in the project.
+    ///
+    void tankCycle()
+    {
+        const auto loaded = ProjectFile::load(QFINDTESTDATA("../../examples/tank-cycle.ouasim"));
+        QVERIFY2(loaded.ok(), qPrintable(loaded.error));
+        QCOMPARE(loaded.project.nodes.size(), 1);
+        ScriptRuntime::Context context;
+        for (const auto &node : loaded.project.nodes.first().children)
+            context.values.insert(node.nodeId, node.initialValue);
+        QMap<int, QString> scripts;
+        for (const auto &script : loaded.project.scripts) {
+            QVERIFY(script.enabled);
+            scripts.insert(script.trigger, script.source);
+            if (script.trigger == ScriptDefinition::OnChange)
+                QCOMPARE(script.nodeId, QStringLiteral("ns=1;s=Tank.Running"));
+        }
+
+        const auto cycle = scripts.value(ScriptDefinition::Periodic);
+        context.dt = 0.5;
+        auto step = ScriptRuntime::run(cycle, context);
+        QVERIFY2(step.error.isEmpty(), qPrintable(step.error));
+        QCOMPARE(step.writes.value("ns=1;s=Tank.LevelPercent").toDouble(), 23.0);
+        context.values.insert(step.writes);
+        const auto reverse = ScriptRuntime::run(scripts.value(ScriptDefinition::Manual), context);
+        QCOMPARE(reverse.writes.value("ns=1;s=Tank.Filling"), QVariant(false));
+        context.values.insert(reverse.writes);
+        context.dt = 1;
+        step = ScriptRuntime::run(cycle, context);
+        QCOMPARE(step.writes.value("ns=1;s=Tank.LevelPercent").toDouble(), 20.0);
+        QCOMPARE(step.writes.value("ns=1;s=Tank.Filling"), QVariant(true));
+        context.values.insert(step.writes);
+        context.dt = 11;
+        step = ScriptRuntime::run(cycle, context);
+        QCOMPARE(step.writes.value("ns=1;s=Tank.LevelPercent").toDouble(), 80.0);
+        QCOMPARE(step.writes.value("ns=1;s=Tank.Filling"), QVariant(false));
+
+        context.values["ns=1;s=Tank.Running"] = false;
+        context.value = false;
+        QCOMPARE(ScriptRuntime::run(scripts.value(ScriptDefinition::OnChange), context).messages.size(), 1);
+        const auto paused = ScriptRuntime::run(cycle, context);
+        QVERIFY2(paused.error.isEmpty(), qPrintable(paused.error));
+        QVERIFY(paused.writes.isEmpty());
+    }
+
     void events()
     {
         ScriptRuntime::Context context;

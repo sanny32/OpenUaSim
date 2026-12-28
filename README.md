@@ -65,6 +65,11 @@ log.info("Inlet open = " + ua.read(valve));
 Scripts are saved with the project. Enabled scripts run according to their
 triggers while the server is running.
 
+Open [tank-cycle.ouasim](examples/tank-cycle.ouasim) and start the server.
+Watch `Tank.LevelPercent` rise to 80% and fall to 20%. Set `Tank.Running` to
+`false` to pause or `true` to resume. Each change appears in the log.
+To switch direction mid-cycle, run **Reverse flow** under **Server → Scripts**.
+
 ## Quick start
 
 On first launch OpenUaSim opens a sample project: a `FactoryLine_01` folder with
