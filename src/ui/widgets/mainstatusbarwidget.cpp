@@ -6,6 +6,7 @@
 /// \brief Implements the content of the main window status bar.
 ///
 
+#include <QLayout>
 #include <QShortcut>
 
 #include "appicons.h"
@@ -43,6 +44,8 @@ void MainStatusBarWidget::setProgress(const QString &text, bool cancellable)
     ui->progressLabel->setVisible(busy);
     ui->operationProgress->setVisible(busy);
     ui->cancelImportButton->setVisible(busy && cancellable);
+    if (auto *box = layout())
+        box->activate();
 }
 
 ///

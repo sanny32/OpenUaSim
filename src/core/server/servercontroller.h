@@ -12,6 +12,7 @@
 #include <QList>
 #include <QObject>
 #include <QVariant>
+#include <memory>
 #include <optional>
 
 #include "addressspace.h"
@@ -69,6 +70,12 @@ public:
     /// \param project Project to serve; nodes without node ids get ids from their browse paths.
     ///
     void setProject(const ProjectConfig &project);
+
+    ///
+    /// \brief Replaces the served project on a worker thread. Only status queries are supported until projectLoaded.
+    /// \param project Project to serve; nodes without node ids get ids from their browse paths.
+    ///
+    void setProjectAsync(const ProjectConfig &project);
 
     ///
     /// \brief Adds a node and rebuilds the address space.
@@ -316,6 +323,11 @@ public slots:
 
 signals:
     ///
+    /// \brief Announces that setProjectAsync() finished preparing the new project.
+    ///
+    void projectLoaded();
+
+    ///
     /// \brief Reports the import error, or an empty string on success.
     ///
     void importFinished(const QString &error);
@@ -389,6 +401,11 @@ signals:
     void logAppended(const LogEntry &entry);
 
     ///
+    /// \brief Announces that the log was cleared for a new project.
+    ///
+    void logCleared();
+
+    ///
     /// \brief Announces that a session opened or closed.
     ///
     void sessionsChanged();
@@ -406,18 +423,25 @@ signals:
     void startWarning(const QString &reason);
 
 private:
+    class SignalerBlocker;
+    bool isBusy() const;
     void finishImport();
     void runImport(const QString &path);
+    void finishProjectLoad();
+    void runProjectLoad(const ProjectConfig &project);
     void moveRuntimeTo(QThread *target);
     QList<LogEntry> prepareNodes();
     void announceNodes(const QList<LogEntry> &warnings);
     void publishModel(const QString &path);
+    std::unique_ptr<SignalerBlocker> _signalerBlocker;
     QThread *_importThread = nullptr;
+    QThread *_projectThread = nullptr;
+    bool _restartAfterProjectLoad = false;
     bool _cancelImport = false;
     NodeSetLoader::Import _import;
-    ServerStatus _importStatus;
-    std::optional<ServerSnapshot> _importSnapshot;
-    QList<LogEntry> _importWarnings;
+    ServerStatus _asyncStatus;
+    std::optional<ServerSnapshot> _asyncSnapshot;
+    QList<LogEntry> _asyncWarnings;
     bool updateModelVariable(const VariableInfo &variable, QString *error);
     bool updateDeclaredVariable(const VariableInfo &variable, QString *error);
     bool updateProperty(const VariableInfo &property, QString *error);
@@ -432,6 +456,7 @@ private:
     void reloadServer();
     QStringList certificateHostnames() const;
     void appendLog(const LogEntry &entry);
+    void clearLog();
     void publishValues(const QHash<QString, QVariant> &values);
     void handleClientWrite(const QString &nodeId, const QVariant &value);
     void logMethodCall(const QString &methodId, const QString &result);

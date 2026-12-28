@@ -9,6 +9,8 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
+#include <QMetaObject>
+#include <QPointer>
 #include <QThread>
 
 #include <QUaProperty>
@@ -33,6 +35,52 @@
 #include "snapshotbuilder.h"
 #include "typecatalog.h"
 #include "variableproperties.h"
+
+///
+/// \brief Defers QUaSignaler queued callbacks on the owner thread while a worker thread mutates QUaServer.
+///
+class ServerController::SignalerBlocker final : public QObject
+{
+public:
+    ///
+    /// \brief Installs the filter on the application event loop.
+    ///
+    SignalerBlocker()
+    {
+        if (auto *app = QCoreApplication::instance())
+            app->installEventFilter(this);
+    }
+
+    ///
+    /// \brief Removes the filter and replays deferred callbacks once QUaServer is back on the owner thread.
+    ///
+    ~SignalerBlocker() override
+    {
+        if (auto *app = QCoreApplication::instance())
+            app->removeEventFilter(this);
+        for (const QPointer<QObject> &signaler : std::as_const(_deferred)) {
+            if (signaler)
+                QMetaObject::invokeMethod(signaler, "on_sendEvent", Qt::QueuedConnection);
+        }
+    }
+
+protected:
+    ///
+    /// \brief Intercepts MetaCall events targeting QUaSignaler so they cannot race with the worker thread.
+    ///
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::MetaCall && watched && watched->inherits("QUaSignaler")) {
+            if (!_deferred.contains(watched))
+                _deferred.append(watched);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    QList<QPointer<QObject>> _deferred;
+};
 
 ///
 /// \brief Creates a controller serving an empty project.
@@ -77,7 +125,18 @@ ServerController::~ServerController()
 {
     if (_importThread)
         _importThread->wait();
+    if (_projectThread)
+        _projectThread->wait();
+    _signalerBlocker.reset();
     stop();
+}
+
+///
+/// \brief Tells whether a worker thread currently owns the server runtime.
+///
+bool ServerController::isBusy() const
+{
+    return _importThread != nullptr || _projectThread != nullptr;
 }
 
 ///
@@ -100,6 +159,7 @@ void ServerController::transferToThread(QThread *target)
 ///
 void ServerController::setProject(const ProjectConfig &project)
 {
+    const bool wasRunning = isRunning();
     _scripts.reset();
     _project = project;
     ProjectNodes::assignMissingNodeIds(_project.nodes);
@@ -107,13 +167,85 @@ void ServerController::setProject(const ProjectConfig &project)
     const bool unusedModels = std::any_of(loaded.cbegin(), loaded.cend(),
                                           [this](const QString &file) { return !_project.nodeSetFiles.contains(file); });
     if (unusedModels) {
+        stop();
+        clearLog();
         reloadServer();
+        if (wasRunning)
+            start();
         return;
     }
+    clearLog();
     _nodeSets.loadAll(_project.nodeSetFiles);
     rebuildNodes();
     if (isRunning())
         _scripts.activate(_project.scripts, false);
+}
+
+///
+/// \brief Replaces the served project on a worker thread. Only status queries are supported until projectLoaded.
+/// \param project Project to serve; nodes without node ids get ids from their browse paths.
+///
+void ServerController::setProjectAsync(const ProjectConfig &project)
+{
+    if (isBusy())
+        return;
+    _restartAfterProjectLoad = isRunning();
+    stop();
+    clearLog();
+    _scripts.reset();
+    const QStringList loaded = _nodeSets.loaded();
+    const bool unusedModels = std::any_of(loaded.cbegin(), loaded.cend(),
+                                          [&project](const QString &file) { return !project.nodeSetFiles.contains(file); });
+    if (unusedModels) {
+        // QUaServer's unparented iteration timer must be created on the thread that starts the server.
+        _addressSpace.clear();
+        _server.reset();
+        _addressSpace.setServer(_server.uaServer());
+        _methods.setServer(_server.uaServer());
+        _nodeSets.clear();
+    }
+    _asyncStatus = status();
+    _signalerBlocker = std::make_unique<SignalerBlocker>();
+    _projectThread = QThread::create(&ServerController::runProjectLoad, this, project);
+    _projectThread->setParent(this);
+    connect(_projectThread, &QThread::finished, this, &ServerController::finishProjectLoad, Qt::QueuedConnection);
+    moveRuntimeTo(_projectThread);
+    _nodeSets.moveToThread(_projectThread);
+    _projectThread->start();
+}
+
+///
+/// \brief Loads models, builds nodes and prepares the snapshot before returning the server to the owner thread.
+///
+void ServerController::runProjectLoad(const ProjectConfig &project)
+{
+    _project = project;
+    ProjectNodes::assignMissingNodeIds(_project.nodes);
+    _nodeSets.loadAll(_project.nodeSetFiles);
+    _asyncWarnings = prepareNodes();
+    _asyncSnapshot = SnapshotBuilder::build(_project, _server, _addressSpace, QDateTime::currentDateTime(),
+                                            _nodeSets.nodeCount());
+    _nodeSets.moveToThread(thread());
+    moveRuntimeTo(thread());
+}
+
+///
+/// \brief Publishes the loaded project and restarts the server when it was running before the load.
+///
+void ServerController::finishProjectLoad()
+{
+    _projectThread->wait();
+    _projectThread->deleteLater();
+    _projectThread = nullptr;
+    _signalerBlocker.reset();
+    announceNodes(_asyncWarnings);
+    _asyncSnapshot.reset();
+    _asyncWarnings.clear();
+    if (_restartAfterProjectLoad) {
+        _restartAfterProjectLoad = false;
+        start();
+    }
+    emit projectLoaded();
 }
 
 ///
@@ -205,15 +337,16 @@ bool ServerController::importNodeSet(const QString &fileName, QString *error)
 ///
 void ServerController::importNodeSetAsync(const QString &fileName)
 {
-    if (_importThread)
+    if (isBusy())
         return;
     const QString path = QFileInfo(fileName).absoluteFilePath();
     if (_project.nodeSetFiles.contains(path)) {
         emit importFinished(tr("'%1' is already imported").arg(path));
         return;
     }
-    _importStatus = status();
+    _asyncStatus = status();
     _cancelImport = false;
+    _signalerBlocker = std::make_unique<SignalerBlocker>();
     _importThread = QThread::create(&ServerController::runImport, this, path);
     _importThread->setParent(this);
     connect(_importThread, &QThread::finished, this, &ServerController::finishImport, Qt::QueuedConnection);
@@ -242,9 +375,9 @@ void ServerController::runImport(const QString &path)
     const auto &result = _import.result;
     if (result.isOk() && (!result.addedNodes.isEmpty() || result.warnings.isEmpty())
         && !QThread::currentThread()->isInterruptionRequested()) {
-        _importWarnings = prepareNodes();
-        _importSnapshot = SnapshotBuilder::build(_project, _server, _addressSpace, QDateTime::currentDateTime(),
-                                                 _nodeSets.nodeCount() + int(result.addedNodes.size()));
+        _asyncWarnings = prepareNodes();
+        _asyncSnapshot = SnapshotBuilder::build(_project, _server, _addressSpace, QDateTime::currentDateTime(),
+                                                _nodeSets.nodeCount() + int(result.addedNodes.size()));
     }
     // QUaServer 2.0 queues one iteration per zero-timer tick, including during the node transfer.
     const bool running = _server.isRunning();
@@ -274,18 +407,19 @@ void ServerController::finishImport()
     _importThread->wait();
     _importThread->deleteLater();
     _importThread = nullptr;
+    _signalerBlocker.reset();
     QString error;
     if (_cancelImport) {
-        _importSnapshot.reset();
+        _asyncSnapshot.reset();
         if (!_import.result.addedNodes.isEmpty() || _server.uaServer()->namespaces() != _import.namespacesBefore)
             reloadServer();
     } else if (_nodeSets.finishModel(_import, &error)) {
         _project.nodeSetFiles.append(_import.path);
-        announceNodes(_importWarnings);
+        announceNodes(_asyncWarnings);
         emit projectEdited();
     }
-    _importSnapshot.reset();
-    _importWarnings.clear();
+    _asyncSnapshot.reset();
+    _asyncWarnings.clear();
     _import = {};
     emit importFinished(error);
 }
@@ -888,7 +1022,7 @@ bool ServerController::isRunning() const
 ///
 ServerSnapshot ServerController::snapshot(const QDateTime &now) const
 {
-    ServerSnapshot result = _importSnapshot ? *_importSnapshot
+    ServerSnapshot result = _asyncSnapshot ? *_asyncSnapshot
         : SnapshotBuilder::build(_project, _server, _addressSpace, now, _nodeSets.nodeCount());
     const QHash<QString, QString> modelFiles = _nodeSets.modelNamespaces();
     for (NamespaceInfo &ns : result.namespaces)
@@ -905,8 +1039,8 @@ ServerSnapshot ServerController::snapshot(const QDateTime &now) const
 ///
 ServerStatus ServerController::status(const QDateTime &now) const
 {
-    if (_importThread)
-        return _importStatus;
+    if (isBusy())
+        return _asyncStatus;
     return SnapshotBuilder::status(_project, _server, _addressSpace, now, _nodeSets.nodeCount());
 }
 
@@ -1088,6 +1222,17 @@ void ServerController::appendLog(const LogEntry &entry)
     if (_log.size() > kLogLimit)
         _log.remove(0, _log.size() - kLogLimit);
     emit logAppended(entry);
+}
+
+///
+/// \brief Drops log entries from the previous project.
+///
+void ServerController::clearLog()
+{
+    if (_log.isEmpty())
+        return;
+    _log.clear();
+    emit logCleared();
 }
 
 ///

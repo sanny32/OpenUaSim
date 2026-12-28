@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalSpy>
+#include <QPaintEvent>
 #include <QProgressDialog>
 #include <QProgressBar>
 #include <QRegularExpression>
@@ -804,6 +805,9 @@ private slots:
     void cancelShellProject();
     void startupFallsBackToDefault();
     void closeDuringStartup();
+    void openProjectRunsInBackground();
+    void closeDuringProjectOpen();
+    void reopeningProjectPaintsFullProgress();
     void importWhileRunning();
     void cancelImportFromStatusBar_data();
     void cancelImportFromStatusBar();
@@ -1871,7 +1875,8 @@ void TestMainWindow::savesAndOpensProjectFiles()
     QVERIFY(controller.removeNode(QStringLiteral("ns=1;s=Pump_01")));
     QVERIFY(window.saveProjectTo(fileName));
     document.newProject();
-    QVERIFY(window.openProjectFile(fileName));
+    window.openProjectFile(fileName);
+    QTRY_COMPARE(document.fileName(), fileName);
     QVERIFY(!ProjectNodes::find(controller.project().nodes, QStringLiteral("ns=1;s=Pump_01")));
     QCOMPARE(child<QTreeView>(window, "variablesView")->model()->rowCount(), 3);
 }
@@ -1919,7 +1924,8 @@ void TestMainWindow::openFailureShowsMessage()
     window.setController(&controller);
     window.setDocument(&document);
 
-    QVERIFY(!window.openProjectFile(QStringLiteral("missing.ouasim")));
+    window.openProjectFile(QStringLiteral("missing.ouasim"));
+    QTRY_VERIFY(window.findChild<MessageDialog *>());
     auto *box = window.findChild<MessageDialog *>();
     QVERIFY(box);
     QVERIFY(messageText(box).startsWith(QStringLiteral("Cannot open")));
@@ -2327,6 +2333,150 @@ void TestMainWindow::closeDuringStartup()
     window.loadStartupProject();
     QCoreApplication::processEvents();
     QVERIFY(window.close());
+}
+
+///
+/// \brief Opening any project runs in the background with the same status bar indicator as startup.
+///
+void TestMainWindow::openProjectRunsInBackground()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString fileName = directory.filePath(QStringLiteral("opened.ouasim"));
+    ProjectConfig next = TestProject::create();
+    next.endpoints.first().port = TestPort::freePort();
+    next.nodeSetFiles = { qEnvironmentVariable("OUASIM_TEST_LARGE_NODESET",
+                                               QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml")) };
+    QVERIFY(ProjectFile::save(next, fileName));
+
+    ProjectConfig initial = TestProject::create();
+    initial.endpoints.first().port = TestPort::freePort();
+    ServerController controller;
+    controller.setProject(initial);
+    QVERIFY(controller.start());
+    ProjectDocument document(&controller);
+
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("QObject::(startTimer|killTimer|moveToThread).*")));
+    MainWindow window;
+    window.setController(&controller);
+    window.setDocument(&document);
+    window.show();
+    QCoreApplication::processEvents();
+
+    QSignalSpy finished(&document, &ProjectDocument::openFinished);
+    QElapsedTimer clock;
+    clock.start();
+    qint64 longestPause = 0;
+    QTimer heartbeat;
+    connect(&heartbeat, &QTimer::timeout, &window, [&] { longestPause = qMax(longestPause, clock.restart()); });
+    heartbeat.start(10);
+
+    window.openProjectFile(fileName);
+    QVERIFY(!window.findChild<QProgressDialog *>());
+    auto *bar = window.findChild<MainStatusBarWidget *>();
+    QVERIFY(bar);
+    auto *progress = child<QProgressBar>(*bar, "operationProgress");
+    QVERIFY(progress->isVisible());
+    QCOMPARE(progress->minimum(), progress->maximum());
+    QCOMPARE(progress->width(), 120);
+    QCOMPARE(child<QLabel>(*bar, "progressLabel")->text(), QStringLiteral("Loading project…"));
+    QVERIFY(child<QToolButton>(*bar, "cancelImportButton")->isHidden());
+    QVERIFY(!window.centralWidget()->isEnabled());
+    QVERIFY(!window.menuBar()->isEnabled());
+
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 180000);
+    longestPause = qMax(longestPause, clock.elapsed());
+    QVERIFY(longestPause < 3000);
+    QCOMPARE(finished.first().first().toString(), QString());
+    QVERIFY(progress->isHidden());
+    QVERIFY(window.centralWidget()->isEnabled());
+    QVERIFY(window.menuBar()->isEnabled());
+    QVERIFY(window.windowTitle().contains(QStringLiteral("opened.ouasim")));
+    QVERIFY(!window.isWindowModified());
+    QVERIFY(controller.isRunning());
+    QVERIFY(child<QLineEdit>(window, "endpointEdit")->text().contains(QString::number(next.endpoints.first().port)));
+    const QString oldPort = QString::number(initial.endpoints.first().port);
+    for (int row = 0; row < window.logModel()->rowCount(); ++row)
+        QVERIFY(!window.logModel()->index(row, LogModel::ColMessage).data().toString().contains(oldPort));
+    controller.stop();
+}
+
+///
+/// \brief Closing the window while a project is loading in the background must not stall.
+///
+void TestMainWindow::closeDuringProjectOpen()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString fileName = directory.filePath(QStringLiteral("closing.ouasim"));
+    ProjectConfig next = TestProject::create();
+    next.nodeSetFiles = { QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml") };
+    QVERIFY(ProjectFile::save(next, fileName));
+
+    ServerController controller;
+    ProjectDocument document(&controller);
+    document.newProject();
+    MainWindow window;
+    window.setController(&controller);
+    window.setDocument(&document);
+    window.show();
+    window.openProjectFile(fileName);
+    QCoreApplication::processEvents();
+    QVERIFY(window.close());
+}
+
+class ProgressPaintProbe : public QObject
+{
+public:
+    QRegion firstPaint;
+
+private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+};
+
+///
+/// \brief Record the first paint region without forcing a render through grab().
+///
+bool ProgressPaintProbe::eventFilter(QObject *, QEvent *event)
+{
+    if (event->type() == QEvent::Paint && firstPaint.isEmpty())
+        firstPaint = static_cast<QPaintEvent *>(event)->region();
+    return false;
+}
+
+///
+/// \brief Verify the whole indicator is painted before loading the next project.
+///
+void TestMainWindow::reopeningProjectPaintsFullProgress()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString first = dir.filePath(QStringLiteral("first.ouasim"));
+    const QString next = dir.filePath(QStringLiteral("next.ouasim"));
+    const ProjectConfig project = TestProject::create();
+    QVERIFY(ProjectFile::save(project, first));
+    QVERIFY(ProjectFile::save(project, next));
+
+    ServerController controller;
+    ProjectDocument document(&controller);
+    MainWindow window;
+    window.setController(&controller);
+    window.setDocument(&document);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openProjectFile(first);
+    QTRY_COMPARE(document.fileName(), first);
+
+    auto *progress = child<QProgressBar>(window, "operationProgress");
+    auto *label = child<QLabel>(window, "progressLabel");
+    QVERIFY(progress->isHidden());
+    ProgressPaintProbe probe;
+    progress->installEventFilter(&probe);
+    window.openProjectFile(next);
+    QCOMPARE(progress->size(), QSize(120, 14));
+    QCOMPARE(progress->x() - label->geometry().right() - 1, 14);
+    QCOMPARE(probe.firstPaint, QRegion(progress->rect()));
+    QTRY_COMPARE(document.fileName(), next);
 }
 
 ///

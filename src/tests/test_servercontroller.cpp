@@ -193,6 +193,7 @@ private slots:
     }
 
     void setProjectBuildsNodes();
+    void setProjectAsyncReplacesProjectAndRestarts();
     void setProjectAssignsMissingIds();
     void setProjectLogsSkippedNodes();
     void startRunsSimulation();
@@ -794,6 +795,48 @@ void TestServerController::logIsBounded()
     for (int i = 0; i < ServerController::kLogLimit + 10; ++i)
         controller.start();
     QCOMPARE(controller.log().size(), ServerController::kLogLimit);
+}
+
+void TestServerController::setProjectAsyncReplacesProjectAndRestarts()
+{
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("QObject::(startTimer|killTimer|moveToThread).*")));
+    ServerController controller;
+    controller.setProject(project());
+    QVERIFY(controller.start());
+    const QString oldUrl = controller.server().endpointUrl();
+    QVERIFY(logContains(controller.log(), LogEntry::Category::Server, oldUrl));
+
+    ProjectConfig next = project();
+    next.nodes.first().browseName = QStringLiteral("Line_Async");
+    next.endpoints.first().port = TestPort::freePort();
+    next.nodeSetFiles = { QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml") };
+    QSignalSpy changed(&controller, &ServerController::projectChanged);
+    QSignalSpy loaded(&controller, &ServerController::projectLoaded);
+    QSignalSpy cleared(&controller, &ServerController::logCleared);
+
+    controller.setProjectAsync(next);
+    QCOMPARE(cleared.size(), 1);
+    QVERIFY(loaded.isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(loaded.size(), 1, 15000);
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(controller.isRunning());
+    QCOMPARE(controller.project().nodes.first().browseName, QStringLiteral("Line_Async"));
+    QCOMPARE(controller.server().endpointUrl(), next.endpoints.first().url());
+    QCOMPARE(controller.project().nodeSetFiles.size(), 1);
+    QVERIFY(!logContains(controller.log(), LogEntry::Category::Server, oldUrl));
+    QVERIFY(!logContains(controller.log(), LogEntry::Category::Server, QStringLiteral("Server stopped")));
+    QVERIFY(logContains(controller.log(), LogEntry::Category::Server, next.endpoints.first().url()));
+
+    // Unloading models recreates QUaServer on the owner thread so restarting and client writes still work.
+    ProjectConfig plain = project();
+    plain.endpoints.first().port = TestPort::freePort();
+    loaded.clear();
+    controller.setProjectAsync(plain);
+    QTRY_COMPARE_WITH_TIMEOUT(loaded.size(), 1, 15000);
+    QVERIFY(controller.isRunning());
+    QVERIFY(controller.project().nodeSetFiles.isEmpty());
+    UaTestClient client;
+    QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
 }
 
 QTEST_GUILESS_MAIN(TestServerController)

@@ -89,11 +89,10 @@ public:
     void setDocument(ProjectDocument *document);
 
     ///
-    /// \brief Serves a project file, reporting a file that cannot be read.
+    /// \brief Serves a project file in the background, reporting a file that cannot be read.
     /// \param fileName File to open.
-    /// \return True when the file was opened.
     ///
-    bool openProjectFile(const QString &fileName);
+    void openProjectFile(const QString &fileName);
 
     ///
     /// \brief Saves the project to a file, reporting a file that cannot be written.
@@ -145,9 +144,13 @@ private:
     bool openPendingProject();
     Startup *_startup = nullptr;
     bool _busy = false;
+    bool _openingProject = false;
+    bool _restoreServerAfterOpen = false;
+    QString _openingPath;
     void setProgress(const QString &text, bool cancellable);
     void beginStartup();
     void finishStartup();
+    void finishOpenProject(const QString &error);
     void restoreSettings();
     void saveSettings();
     void setupIcons();
@@ -174,6 +177,7 @@ private:
     void refreshStatus();
     void reloadSnapshot();
     void appendLog(const LogEntry &entry);
+    void clearLog();
     void refreshSessions();
     void startServer();
     void stopServer();

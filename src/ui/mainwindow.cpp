@@ -193,6 +193,8 @@ void MainWindow::saveSettings()
 ///
 MainWindow::~MainWindow()
 {
+    if (_document)
+        _document->disconnect(this);
     if (_startup) {
         _startup->wait();
         // Stopping the owned server emits log and session updates during widget destruction.
@@ -239,9 +241,10 @@ bool MainWindow::openPendingProject()
         return false;
     }
     const QString path = std::exchange(_pendingProject, QString());
-    if (!confirmDiscardChanges() || !openProjectFile(path))
+    if (!confirmDiscardChanges())
         return false;
-    RecentDirectories::remember(RecentDirectories::Purpose::Project, path);
+    _openingPath = path;
+    openProjectFile(path);
     return true;
 }
 
@@ -279,14 +282,17 @@ void MainWindow::finishStartup()
     setProgress({}, false);
     setDocument(&_startup->document);
     if (!_pendingProject.isEmpty()) {
+        _restoreServerAfterOpen = true;
         if (!openPendingProject())
-            return;
-    } else if (!_startup->error.isEmpty()) {
+            _restoreServerAfterOpen = false;
+        return;
+    }
+    if (!_startup->error.isEmpty()) {
         showError(tr("Project not opened"), _startup->error);
         return;
-    } else if (!_startup->fileName.isEmpty()) {
-        RecentDirectories::remember(RecentDirectories::Purpose::Project, _startup->fileName);
     }
+    if (!_startup->fileName.isEmpty())
+        RecentDirectories::remember(RecentDirectories::Purpose::Project, _startup->fileName);
     ServerLaunch::restore(*_controller);
 }
 
@@ -329,6 +335,7 @@ void MainWindow::setController(ServerController *controller)
     connect(controller, &ServerController::sessionsChanged, this, &MainWindow::refreshSessions);
     connect(controller, &ServerController::valuesChanged, ui->objectsPage, &ObjectsPage::updateValues);
     connect(controller, &ServerController::logAppended, this, &MainWindow::appendLog);
+    connect(controller, &ServerController::logCleared, this, &MainWindow::clearLog);
     connect(controller, &ServerController::startFailed, this, &MainWindow::showStartFailure);
     connect(controller, &ServerController::startWarning, this, &MainWindow::showStartWarning);
     connect(controller, &ServerController::variableChanged, ui->objectsPage, &ObjectsPage::updateVariable);
@@ -410,6 +417,7 @@ void MainWindow::setDocument(ProjectDocument *document)
     connect(ui->actionSaveProjectAs, &QAction::triggered, this, &MainWindow::saveProjectAs);
     connect(document, &ProjectDocument::fileNameChanged, this, &MainWindow::updateWindowTitle);
     connect(document, &ProjectDocument::modifiedChanged, this, &MainWindow::updateWindowTitle);
+    connect(document, &ProjectDocument::openFinished, this, &MainWindow::finishOpenProject);
     updateWindowTitle();
 }
 
@@ -428,17 +436,38 @@ void MainWindow::updateRecentProjects()
 }
 
 ///
-/// \brief Serves a project file, reporting a file that cannot be read.
+/// \brief Serves a project file in the background, reporting a file that cannot be read.
 /// \param fileName File to open.
-/// \return True when the file was opened.
 ///
-bool MainWindow::openProjectFile(const QString &fileName)
+void MainWindow::openProjectFile(const QString &fileName)
 {
-    QString error;
-    if (_document && _document->open(fileName, &error))
-        return true;
-    showError(tr("Project not opened"), error);
-    return false;
+    if (_busy || !_document)
+        return;
+    _openingProject = true;
+    setProgress(tr("Loading project…"), false);
+    _statusWidget->repaint();
+    _document->openAsync(fileName);
+}
+
+///
+/// \brief Unlocks the window after a background open and reports any read error.
+///
+void MainWindow::finishOpenProject(const QString &error)
+{
+    if (!_openingProject)
+        return;
+    _openingProject = false;
+    const bool restoreServer = std::exchange(_restoreServerAfterOpen, false);
+    const QString openedPath = std::exchange(_openingPath, QString());
+    setProgress({}, false);
+    if (!error.isEmpty()) {
+        showError(tr("Project not opened"), error);
+        return;
+    }
+    if (!openedPath.isEmpty())
+        RecentDirectories::remember(RecentDirectories::Purpose::Project, openedPath);
+    if (restoreServer && _controller)
+        ServerLaunch::restore(*_controller);
 }
 
 ///
@@ -495,12 +524,12 @@ bool MainWindow::exportLogTo(const QString &fileName, const QList<LogEntry> &ent
 ///
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (_busy && _modelActions) {
+    if (_busy && !_openingProject && _modelActions) {
         _modelActions->cancelImport();
         event->ignore();
         return;
     }
-    if (confirmDiscardChanges()) {
+    if (_openingProject || confirmDiscardChanges()) {
         QMainWindow::closeEvent(event);
         if (event->isAccepted())
             saveSettings();
@@ -897,6 +926,14 @@ void MainWindow::appendLog(const LogEntry &entry)
 }
 
 ///
+/// \brief Empties the event log views when a new project replaces the current one.
+///
+void MainWindow::clearLog()
+{
+    _logModel->setItems({});
+}
+
+///
 /// \brief Shows the current sessions and the connected client count.
 ///
 void MainWindow::refreshSessions()
@@ -1290,7 +1327,7 @@ void MainWindow::newProject()
 ///
 void MainWindow::openProject()
 {
-    if (!_document || !confirmDiscardChanges())
+    if (_busy || !_document || !confirmDiscardChanges())
         return;
     const QString fileName = QFileDialog::getOpenFileName(this, tr("Open Project"),
                                                           projectDialogPath(_document->fileName()),

@@ -12,6 +12,9 @@
 #include <QString>
 #include <QStringList>
 
+#include "projectfile.h"
+
+class QThread;
 class ServerController;
 struct ProjectConfig;
 
@@ -31,6 +34,11 @@ public:
     explicit ProjectDocument(ServerController *controller, QObject *parent = nullptr);
 
     ///
+    /// \brief Waits for any pending background file read before destruction.
+    ///
+    ~ProjectDocument() override;
+
+    ///
     /// \brief Serves the default project without a file.
     ///
     void newProject();
@@ -42,6 +50,12 @@ public:
     /// \return False when the file cannot be read; the served project is kept then.
     ///
     bool open(const QString &fileName, QString *error = nullptr);
+
+    ///
+    /// \brief Reads and serves a project file on worker threads; reports the outcome via openFinished().
+    /// \param fileName File to read.
+    ///
+    void openAsync(const QString &fileName);
 
     ///
     /// \brief Opens the file opened or saved last, or serves the default project.
@@ -101,7 +115,16 @@ signals:
     ///
     void modifiedChanged(bool modified);
 
+    ///
+    /// \brief Reports the outcome of openAsync(): empty on success, else the reason it failed.
+    /// \param error Reason reading failed, or empty on success.
+    ///
+    void openFinished(const QString &error);
+
 private:
+    void runFileLoad(const QString &fileName);
+    void finishFileLoad();
+    void finishOpen();
     void serve(const QString &fileName, const ProjectConfig &project);
     void setFileName(const QString &fileName);
     void setModified(bool modified);
@@ -111,4 +134,9 @@ private:
     ServerController *_controller;
     QString _fileName;
     bool _modified = false;
+    QThread *_loadThread = nullptr;
+    ProjectFile::LoadResult _loadResult;
+    QString _openingFileName;
+    bool _servingAsync = false;
+    bool _restartAfterOpen = false;
 };

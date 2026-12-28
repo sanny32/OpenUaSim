@@ -6,7 +6,10 @@
 /// \brief Implements the project file the controller serves: its name, unsaved changes and persistence.
 ///
 
+#include <utility>
+
 #include <QFileInfo>
+#include <QThread>
 
 #include "defaultproject.h"
 #include "projectdocument.h"
@@ -32,6 +35,16 @@ ProjectDocument::ProjectDocument(ServerController *controller, QObject *parent)
     , _controller(controller)
 {
     connect(controller, &ServerController::projectEdited, this, &ProjectDocument::markModified);
+    connect(controller, &ServerController::projectLoaded, this, &ProjectDocument::finishOpen);
+}
+
+///
+/// \brief Waits for any pending background file read before destruction.
+///
+ProjectDocument::~ProjectDocument()
+{
+    if (_loadThread)
+        _loadThread->wait();
 }
 
 ///
@@ -59,6 +72,71 @@ bool ProjectDocument::open(const QString &fileName, QString *error)
     serve(fileName, result.project);
     rememberFile(fileName);
     return true;
+}
+
+///
+/// \brief Reads and serves a project file on worker threads; reports the outcome via openFinished().
+/// \param fileName File to read.
+///
+void ProjectDocument::openAsync(const QString &fileName)
+{
+    if (_loadThread || _servingAsync)
+        return;
+    _openingFileName = fileName;
+    _loadResult = {};
+    _loadThread = QThread::create(&ProjectDocument::runFileLoad, this, fileName);
+    _loadThread->setParent(this);
+    connect(_loadThread, &QThread::finished, this, &ProjectDocument::finishFileLoad, Qt::QueuedConnection);
+    _loadThread->start();
+}
+
+///
+/// \brief Reads and validates the project file on the worker thread.
+///
+void ProjectDocument::runFileLoad(const QString &fileName)
+{
+    _loadResult = ProjectFile::load(fileName);
+}
+
+///
+/// \brief Hands a valid project to the controller, or reports the read error without disturbing the current server.
+///
+void ProjectDocument::finishFileLoad()
+{
+    _loadThread->wait();
+    _loadThread->deleteLater();
+    _loadThread = nullptr;
+    if (!_loadResult.ok()) {
+        const QString error = std::exchange(_loadResult.error, QString());
+        _openingFileName.clear();
+        _loadResult = {};
+        emit openFinished(error);
+        return;
+    }
+    _servingAsync = true;
+    _restartAfterOpen = _controller->isRunning();
+    _controller->stop();
+    const ProjectConfig project = std::exchange(_loadResult.project, ProjectConfig{});
+    _loadResult = {};
+    _controller->setProjectAsync(project);
+}
+
+///
+/// \brief Restarts a previously running server and updates document metadata after the controller finishes loading.
+///
+void ProjectDocument::finishOpen()
+{
+    if (!_servingAsync)
+        return;
+    _servingAsync = false;
+    const QString fileName = std::exchange(_openingFileName, QString());
+    const bool restart = std::exchange(_restartAfterOpen, false);
+    if (restart)
+        _controller->start();
+    setFileName(fileName);
+    setModified(false);
+    rememberFile(fileName);
+    emit openFinished({});
 }
 
 ///

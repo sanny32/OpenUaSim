@@ -36,6 +36,8 @@ private slots:
     void openServesFileAndClearsModified();
     void openKeepsProjectOnError();
     void openRestartsRunningServer();
+    void openAsyncRestartsRunningServer();
+    void openAsyncKeepsRunningServerOnError();
     void openLastReopensSavedFile();
     void openLastFallsBackToDefault();
 
@@ -231,6 +233,67 @@ void TestProjectDocument::openRestartsRunningServer()
     QVERIFY(document.open(fileName));
     QVERIFY(controller.isRunning());
     QCOMPARE(controller.server().endpointUrl(), project.endpoints.first().url());
+}
+
+void TestProjectDocument::openAsyncRestartsRunningServer()
+{
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("QObject::(startTimer|killTimer|moveToThread).*")));
+    ProjectConfig project = TestProject::create();
+    project.endpoints.first().port = TestPort::freePort();
+    project.nodeSetFiles = { QStringLiteral(OUASIM_TEST_DATA_DIR "/mixer.NodeSet2.xml") };
+    const QString fileName = _directory.filePath(QStringLiteral("async.ouasim"));
+    QVERIFY(ProjectFile::save(project, fileName));
+
+    ServerController controller;
+    ProjectDocument document(&controller);
+    document.newProject();
+    QList<EndpointInfo> unsecured = { controller.project().endpoints.first() };
+    unsecured.first().port = TestPort::freePort();
+    QVERIFY(controller.setEndpoints(unsecured));
+    QVERIFY(controller.start());
+    const QString oldUrl = controller.server().endpointUrl();
+    QVERIFY(controller.removeNode(QStringLiteral("ns=1;s=Pump_01")));
+
+    QSignalSpy finished(&document, &ProjectDocument::openFinished);
+    document.openAsync(fileName);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QCOMPARE(finished.first().first().toString(), QString());
+    QVERIFY(controller.isRunning());
+    QCOMPARE(controller.server().endpointUrl(), project.endpoints.first().url());
+    QVERIFY(std::none_of(controller.log().cbegin(), controller.log().cend(),
+                         [&oldUrl](const LogEntry &entry) { return entry.message.contains(oldUrl); }));
+    QCOMPARE(document.fileName(), fileName);
+    QVERIFY(!document.isModified());
+    QCOMPARE(ProjectDocument::recentFiles().first(), QFileInfo(fileName).absoluteFilePath());
+}
+
+void TestProjectDocument::openAsyncKeepsRunningServerOnError()
+{
+    const QString fileName = _directory.filePath(QStringLiteral("broken-async.ouasim"));
+    QFile file(fileName);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{ broken");
+    file.close();
+
+    ServerController controller;
+    ProjectDocument document(&controller);
+    document.newProject();
+    QList<EndpointInfo> unsecured = { controller.project().endpoints.first() };
+    unsecured.first().port = TestPort::freePort();
+    QVERIFY(controller.setEndpoints(unsecured));
+    QVERIFY(controller.start());
+    const QString originalUrl = controller.server().endpointUrl();
+    const qsizetype logBefore = controller.log().size();
+    QVERIFY(logBefore > 0);
+
+    QSignalSpy finished(&document, &ProjectDocument::openFinished);
+    document.openAsync(fileName);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY(finished.first().first().toString().startsWith(QStringLiteral("Malformed project file")));
+    QVERIFY(controller.isRunning());
+    QCOMPARE(controller.server().endpointUrl(), originalUrl);
+    QCOMPARE(controller.log().size(), logBefore);
+    QVERIFY(document.fileName().isEmpty());
 }
 
 void TestProjectDocument::openLastReopensSavedFile()
