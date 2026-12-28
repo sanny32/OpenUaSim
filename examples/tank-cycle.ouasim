@@ -2,7 +2,7 @@
     "formatVersion": 4,
     "server": { "applicationName": "Tank Cycle" },
     "endpoints": [
-        { "hostname": "localhost", "port": 4840, "enabled": true, "allowAnonymous": true }
+        { "hostname": "localhost", "port": 48400, "enabled": true, "allowAnonymous": true }
     ],
     "nodes": [
         {
