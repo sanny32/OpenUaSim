@@ -28,7 +28,7 @@ ProjectConfig project()
 bool logContains(const QList<LogEntry> &log, LogEntry::Category category, const QString &text)
 {
     for (const LogEntry &entry : log) {
-        if (entry.category == category && entry.message.contains(text))
+        if (entry.category == category && entry.displayMessage().contains(text))
             return true;
     }
     return false;
@@ -76,7 +76,7 @@ private slots:
         QCOMPARE(manager->statuses().value(script.id).runs, 1u);
         QCOMPARE(controller.status().scripts.completed, 2);
         QCOMPARE(controller.status().scripts.ready, 0);
-        QVERIFY(logContains(controller.log(), LogEntry::Category::Server, "Valve: manual"));
+        QVERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Valve] manual"));
         QVERIFY(controller.restart());
         QVERIFY(controller.addressSpace().value(valve).toBool());
         controller.stop();
@@ -111,7 +111,7 @@ private slots:
         manual.enabled = false;
         controller.setScripts({ manual, startup });
         QVERIFY(!controller.runScript(manual.id).isEmpty());
-        QVERIFY(!logContains(controller.log(), LogEntry::Category::Server, "Startup: started"));
+        QVERIFY(!logContains(controller.log(), LogEntry::Category::Script, "[Startup] started"));
         controller.setScripts(config.scripts);
         QVERIFY(controller.runScript(manual.id).isEmpty());
         controller.setProject(project());
@@ -140,13 +140,13 @@ private slots:
         config.scripts.append(script);
         controller.setProject(config);
         QVERIFY(controller.start());
-        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: tick"));
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] tick"));
         UaTestClient client;
         QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
         QSignalSpy updates(&controller, &ServerController::valuesChanged);
         QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
-        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: client"));
-        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Server, "Timer: changed"));
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] client"));
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] changed"));
         QVERIFY(!controller.addressSpace().value(script.nodeId).toBool());
         QVariant lastPublished;
         for (const auto &event : updates) {

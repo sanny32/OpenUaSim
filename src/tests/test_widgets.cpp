@@ -490,7 +490,7 @@ void TestWidgets::eventLogShowsAndClears()
 
     auto *view = widget.findChild<QTableView *>();
     QCOMPARE(view->model(), &model);
-    QVERIFY(view->isColumnHidden(LogModel::ColCategory));
+    QVERIFY(!view->isColumnHidden(LogModel::ColCategory));
 
     auto *clear = widget.findChild<QToolButton *>(QStringLiteral("clearButton"));
     QVERIFY(!clear->icon().isNull());
@@ -560,7 +560,12 @@ void TestWidgets::eventLogCopiesSelectedEntry()
     second.time = time;
     second.level = LogEntry::Level::Error;
     second.message = QStringLiteral("TCP 0\t| SC 0\t| Cannot validate the server certificate");
-    model.setItems({ first, second });
+    LogEntry script;
+    script.time = time;
+    script.category = LogEntry::Category::Script;
+    script.source = QStringLiteral("Reverse flow");
+    script.message = QStringLiteral("Fill selected.");
+    model.setItems({ first, second, script });
     const QString stamp = Formatting::preciseDateTime(time);
     EventLogWidget widget;
     widget.setLogModel(&model);
@@ -585,6 +590,9 @@ void TestWidgets::eventLogCopiesSelectedEntry()
     view->selectRow(0);
     QTest::keySequence(view, QKeySequence::Copy);
     QCOMPARE(QGuiApplication::clipboard()->text(), stamp + QStringLiteral("\tINFO\t") + first.message);
+    view->selectRow(2);
+    copy->trigger();
+    QCOMPARE(QGuiApplication::clipboard()->text(), stamp + QStringLiteral("\tINFO\t[Reverse flow] Fill selected."));
 }
 
 ///

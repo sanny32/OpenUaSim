@@ -72,9 +72,9 @@ void EventLogWidget::setLogModel(LogModel *model)
 {
     _model = model;
     ui->logView->setModel(model);
-    ui->logView->hideColumn(LogModel::ColCategory);
     ui->logView->setColumnWidth(LogModel::ColTime, 170);
     ui->logView->setColumnWidth(LogModel::ColLevel, 110);
+    ui->logView->setColumnWidth(LogModel::ColCategory, 105);
     connect(model, &LogModel::rowsAboutToBeInserted, this, &EventLogWidget::rememberScrollPosition);
     connect(model, &LogModel::rowsInserted, this, &EventLogWidget::followNewRows);
     connect(model, &LogModel::modelReset, this, &EventLogWidget::scrollToBottom);
@@ -123,7 +123,7 @@ void EventLogWidget::copyEntry()
     const QStringList fields = {
         current.siblingAtColumn(LogModel::ColTime).data().toString(),
         current.siblingAtColumn(LogModel::ColLevel).data().toString(),
-        _model->item(current.row()).message,
+        _model->item(current.row()).displayMessage(),
     };
     QGuiApplication::clipboard()->setText(fields.join(QLatin1Char('\t')));
 }

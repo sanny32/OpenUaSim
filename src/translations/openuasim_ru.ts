@@ -980,6 +980,10 @@
 <context>
     <name>LogModel</name>
     <message>
+        <source>Script</source>
+        <translation>Скрипт</translation>
+    </message>
+    <message>
         <source>Time</source>
         <translation>Время</translation>
     </message>
@@ -1014,6 +1018,10 @@
 </context>
 <context>
     <name>LogPage</name>
+    <message>
+        <source>Script</source>
+        <translation>Скрипт</translation>
+    </message>
     <message>
         <source>Info</source>
         <translation>Информация</translation>

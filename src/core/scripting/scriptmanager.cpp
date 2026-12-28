@@ -230,7 +230,9 @@ QString ScriptManager::publish(Binding &binding, const ScriptRuntime::Result &re
 ///
 void ScriptManager::log(const Binding &binding, LogEntry::Level level, const QString &message)
 {
-    emit logged(LogMapper::entry(level, LogEntry::Category::Server, binding.script.name + ": " + message));
+    auto entry = LogMapper::entry(level, LogEntry::Category::Script, message);
+    entry.source = binding.script.name;
+    emit logged(entry);
 }
 
 ///

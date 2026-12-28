@@ -813,6 +813,7 @@ private slots:
     void showsSnapshot();
     void statusRefreshKeepsEndpointSelection();
     void eventLogFollowsTab();
+    void eventLogShowsScriptMessages();
     void eventLogGetsItsShareOnFirstShow_data();
     void eventLogGetsItsShareOnFirstShow();
     void pagesDoNotBlockTheEventLog();
@@ -930,6 +931,48 @@ void TestMainWindow::statusRefreshKeepsEndpointSelection()
 
     window.setSnapshot(snapshot);
     QCOMPARE(endpoint->selectedText(), snapshot.status.primaryEndpoint);
+}
+
+///
+/// \brief Returning from the full log reveals script entries received while the panel was hidden.
+///
+void TestMainWindow::eventLogShowsScriptMessages()
+{
+    auto config = TestProject::create();
+    config.endpoints.first().port = TestPort::freePort();
+    ScriptDefinition script;
+    script.enabled = true;
+    script.name = "Tank";
+    script.trigger = ScriptDefinition::Manual;
+    script.source = "for (let i = 0; i < 30; ++i) log.info('Step ' + i);";
+    config.scripts = { script };
+    ServerController controller;
+    controller.setProject(config);
+    MainWindow window;
+    window.setController(&controller);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QVERIFY(controller.start());
+    auto *tabs = child<QTabWidget>(window, "tabWidget");
+    auto *panel = child<EventLogWidget>(window, "eventLog");
+    auto *view = child<QTableView>(*panel, "logView");
+    tabs->setCurrentWidget(child<QWidget>(window, "logPage"));
+    QVERIFY(!panel->isVisible());
+    QVERIFY(controller.runScript(script.id).isEmpty());
+    tabs->setCurrentIndex(0);
+    QVERIFY(panel->isVisible());
+    const auto *model = view->model();
+    const int row = model->rowCount() - 1;
+    const auto message = model->index(row, LogModel::ColMessage);
+    QCOMPARE(message.data().toString(), QStringLiteral("[Tank] Step 29"));
+    QTRY_VERIFY(view->viewport()->rect().intersects(view->visualRect(message)));
+    QVERIFY(!view->isColumnHidden(LogModel::ColCategory));
+    QCOMPARE(model->index(row, LogModel::ColCategory).data().toString(), QStringLiteral("Script"));
+    QVERIFY(controller.runScript(script.id).isEmpty());
+    const auto latest = model->index(model->rowCount() - 1, LogModel::ColMessage);
+    QVERIFY(latest.row() > row);
+    QCOMPARE(latest.data().toString(), QStringLiteral("[Tank] Step 29"));
+    QTRY_VERIFY(view->viewport()->rect().intersects(view->visualRect(latest)));
 }
 
 void TestMainWindow::eventLogFollowsTab()

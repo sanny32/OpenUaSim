@@ -469,6 +469,17 @@
     <string>Server</string>
    </property>
   </action>
+  <action name="scriptAction">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Script</string>
+   </property>
+  </action>
   <action name="securityAction">
    <property name="checkable">
     <bool>true</bool>

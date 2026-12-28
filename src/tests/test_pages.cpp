@@ -296,6 +296,7 @@ private slots:
     void sessionsPageRequestsSubscriptions();
     void sessionsPageFiltersByState();
     void logPageFilters();
+    void scriptLogEntry();
     void logPageCategoryMenu();
     void logPageSearch();
     void logPageSelectsFirstEntryWhenFilledLater();
@@ -2217,6 +2218,38 @@ void TestPages::logPageFilters()
     QCOMPARE(page.filterModel()->rowCount(), total);
 }
 
+///
+/// \brief Script attribution survives filtering and names containing brackets.
+///
+void TestPages::scriptLogEntry()
+{
+    LogEntry entry;
+    entry.category = LogEntry::Category::Script;
+    entry.level = LogEntry::Level::Warning;
+    entry.source = "Tank [1]";
+    entry.message = "High level";
+    LogModel model;
+    model.setItems({ entry });
+    LogPage page;
+    page.setLogModel(&model);
+    const auto category = model.index(0, LogModel::ColCategory);
+    QCOMPARE(category.data().toString(), QStringLiteral("Script"));
+    QVERIFY(!category.data(ItemRoles::IconName).isValid());
+    const auto message = model.index(0, LogModel::ColMessage);
+    QCOMPARE(message.data().toString(), QStringLiteral("[Tank [1]] High level"));
+    QCOMPARE(message.data(ItemRoles::BoldPrefixLength).toInt(), 10);
+    QCOMPARE(model.index(0, LogModel::ColLevel).data().toString(), QStringLiteral("WARNING"));
+    child<QAction>(page, "serverAction")->setChecked(false);
+    child<QLineEdit>(page, "searchEdit")->setText("tank");
+    QCOMPARE(page.filterModel()->rowCount(), 1);
+    auto *action = child<QAction>(page, "scriptAction");
+    QVERIFY(action->icon().isNull());
+    action->setChecked(false);
+    QCOMPARE(page.filterModel()->rowCount(), 0);
+    action->setChecked(true);
+    QCOMPARE(page.filterModel()->rowCount(), 1);
+}
+
 void TestPages::logPageCategoryMenu()
 {
     LogPage page;
@@ -2225,7 +2258,8 @@ void TestPages::logPageCategoryMenu()
     QCOMPARE(menu->actions(), QList<QAction *>({ child<QAction>(page, "serverAction"),
                                                  child<QAction>(page, "securityAction"),
                                                  child<QAction>(page, "sessionsAction"),
-                                                 child<QAction>(page, "dataChangesAction") }));
+                                                 child<QAction>(page, "dataChangesAction"),
+                                                 child<QAction>(page, "scriptAction") }));
     for (const QAction *action : menu->actions())
         QVERIFY(action->isCheckable() && action->isChecked());
 }

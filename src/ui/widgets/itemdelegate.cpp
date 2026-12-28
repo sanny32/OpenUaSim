@@ -34,6 +34,37 @@ bool hasSeparatorAbove(const QModelIndex &index)
     return index.data(ItemRoles::SeparatorAbove).toBool();
 }
 
+///
+/// \brief Reserves space for the bold prefix before eliding the remaining plain text.
+///
+void paintPrefixedText(QPainter *painter, QStyleOptionViewItem item, int length)
+{
+    const auto *style = item.widget ? item.widget->style() : QApplication::style();
+    QRect rect = style->subElementRect(QStyle::SE_ItemViewItemText, &item, item.widget);
+    const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &item, item.widget) + 1;
+    rect.adjust(margin, 0, -margin, 0);
+    const auto text = item.text;
+    item.text.clear();
+    style->drawControl(QStyle::CE_ItemViewItem, &item, painter, item.widget);
+
+    QFont bold = item.font;
+    bold.setBold(true);
+    const QFontMetrics metrics(bold, painter->device());
+    const auto prefix = text.left(length);
+    painter->save();
+    painter->setClipRect(rect, Qt::IntersectClip);
+    painter->setPen(item.palette.color(item.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text));
+    painter->setFont(bold);
+    const int flags = Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine;
+    painter->drawText(rect, flags, metrics.elidedText(prefix, Qt::ElideRight, rect.width()));
+    rect.setLeft(rect.left() + metrics.horizontalAdvance(prefix));
+    if (rect.width() > 0) {
+        painter->setFont(item.font);
+        painter->drawText(rect, flags, item.fontMetrics.elidedText(text.mid(length), Qt::ElideRight, rect.width()));
+    }
+    painter->restore();
+}
+
 }
 
 ///
@@ -68,6 +99,13 @@ QSize ItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelInd
 ///
 void ItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
+    const int prefix = index.data(ItemRoles::BoldPrefixLength).toInt();
+    if (prefix > 0) {
+        QStyleOptionViewItem item(option);
+        initStyleOption(&item, index);
+        paintPrefixedText(painter, item, prefix);
+        return;
+    }
     if (!hasSeparatorAbove(index)) {
         QStyledItemDelegate::paint(painter, option, index);
         return;
@@ -115,7 +153,12 @@ bool ItemDelegate::textOverflows(const QStyleOptionViewItem &styled) const
     const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &styled, styled.widget);
     const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &styled, styled.widget) + 1;
     // The style elides by fractional width; a rounded advance misses overflows below half a pixel.
-    return QFontMetricsF(styled.font).horizontalAdvance(styled.text) > text.width() - 2 * margin;
+    const int prefix = styled.index.data(ItemRoles::BoldPrefixLength).toInt();
+    QFont bold = styled.font;
+    bold.setBold(true);
+    const qreal width = QFontMetricsF(styled.font).horizontalAdvance(styled.text.mid(prefix))
+        + (prefix ? QFontMetricsF(bold).horizontalAdvance(styled.text.left(prefix)) : 0);
+    return width > text.width() - 2 * margin;
 }
 
 ///

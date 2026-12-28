@@ -40,6 +40,9 @@ QVariant LogModel::data(const QModelIndex &index, int role) const
     if (!hasItem(index))
         return {};
     const LogEntry &entry = item(index.row());
+    if (entry.category == LogEntry::Category::Script && role == ItemRoles::BoldPrefixLength
+        && index.column() == ColMessage)
+        return int(entry.source.size()) + 2;
 
     if (role == ItemRoles::Status && index.column() == ColLevel)
         return ItemRoles::statusValue(levelStatus(entry.level));
@@ -52,7 +55,7 @@ QVariant LogModel::data(const QModelIndex &index, int role) const
     case ColCategory: return categoryText(entry.category);
     case ColMessage: {
         // Qt expands open62541's tab separators differently during elision and painting.
-        QString text = entry.message;
+        QString text = entry.displayMessage();
         return text.replace(QLatin1Char('\t'), QLatin1Char(' '));
     }
     default:          return {};
@@ -112,12 +115,13 @@ StatusKind LogModel::levelStatus(LogEntry::Level level)
 ///
 /// \brief Returns the display text of a category.
 /// \param category Category to describe.
-/// \return "Server", "Session", "Security" or "Data Changes".
+/// \return Localized category name.
 ///
 QString LogModel::categoryText(LogEntry::Category category)
 {
     switch (category) {
     case LogEntry::Category::Server:      return tr("Server");
+    case LogEntry::Category::Script:      return tr("Script");
     case LogEntry::Category::Session:     return tr("Session");
     case LogEntry::Category::Security:    return tr("Security");
     case LogEntry::Category::DataChanges: return tr("Data Changes");
