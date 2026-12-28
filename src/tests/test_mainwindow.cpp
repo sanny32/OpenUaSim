@@ -1241,12 +1241,26 @@ void TestMainWindow::runScriptButton()
     window.activateWindow();
     QVERIFY(QTest::qWaitForWindowActive(&window));
     auto *button = child<QToolButton>(window, "runScriptButton");
+    auto *run = child<QAction>(window, "actionRunScript");
+    QVERIFY(child<QMenu>(window, "menuServer")->actions().contains(run));
+    QCOMPARE(run->shortcut(), QKeySequence(Qt::Key_F6));
+    QVERIFY(!run->autoRepeat());
+    QVERIFY(!run->isEnabled());
     QCOMPARE(button->popupMode(), QToolButton::MenuButtonPopup);
     QVERIFY(!button->isEnabled());
     QVERIFY(controller.start());
     QVERIFY(button->isEnabled());
     auto *menu = button->menu();
     QCOMPARE(menu->actions().size(), 4);
+    auto *manage = child<QAction>(window, "actionScripts");
+    QCOMPARE(manage->text(), QStringLiteral("Manage Scripts..."));
+    const auto serverActions = child<QMenu>(window, "menuServer")->actions();
+    const auto index = serverActions.indexOf(manage);
+    QVERIFY(index > 0 && index + 2 < serverActions.size());
+    QCOMPARE(serverActions.at(index - 1), run);
+    QVERIFY(serverActions.at(index + 1)->isSeparator());
+    QCOMPARE(serverActions.at(index + 2), child<QAction>(window, "actionServerSettings"));
+    QCOMPARE(menu->actions().last(), manage);
     QCOMPARE(menu->actions().first()->toolTip(), first.description);
     QVERIFY(menu->toolTipsVisible());
     button->click();
@@ -1260,6 +1274,9 @@ void TestMainWindow::runScriptButton()
     QCOMPARE(controller.log().size(), count + 1);
     QTest::keyClick(&window, Qt::Key_F6);
     QTRY_COMPARE(controller.log().size(), count + 2);
+    run->trigger();
+    QCOMPARE(controller.log().size(), count + 3);
+    QCOMPARE(controller.log().last().displayMessage(), QStringLiteral("[Fill & drain] reversed"));
     first.name = "Renamed";
     controller.setScripts({ second, first });
     QVERIFY(button->toolTip().contains(first.name));
@@ -1273,6 +1290,7 @@ void TestMainWindow::runScriptButton()
     QVERIFY(controller.log().last().message.contains("invalid input"));
     QVERIFY(!QApplication::activeModalWidget());
     controller.setScripts({ disabled, automatic });
+    QVERIFY(!run->isEnabled());
     QVERIFY(!button->isEnabled());
     controller.setProject(config);
     QVERIFY(button->isEnabled());
@@ -1281,6 +1299,7 @@ void TestMainWindow::runScriptButton()
     QTRY_VERIFY(window.findChild<ScriptsDialog *>());
     window.findChild<ScriptsDialog *>()->reject();
     controller.stop();
+    QVERIFY(!run->isEnabled());
     QVERIFY(!button->isEnabled());
 }
 

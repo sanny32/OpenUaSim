@@ -1552,10 +1552,6 @@
         <source>OPC UA Info</source>
         <translation>Сведения об OPC UA</translation>
     </message>
-    <message>
-        <source>Scripts...</source>
-        <translation>Скрипты...</translation>
-    </message>
 </context>
 <context>
     <name>MessageDialog</name>

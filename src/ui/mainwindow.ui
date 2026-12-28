@@ -390,7 +390,9 @@
     <addaction name="actionPasteNode"/>
     <addaction name="actionDeleteNode"/>
     <addaction name="separator"/>
+    <addaction name="actionRunScript"/>
     <addaction name="actionScripts"/>
+    <addaction name="separator"/>
     <addaction name="actionServerSettings"/>
     <addaction name="actionUserAccounts"/>
    </widget>
@@ -619,14 +621,23 @@
     <string>Del</string>
    </property>
   </action>
-  <action name="actionManageScripts">
+  <action name="actionRunScript">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
    <property name="text">
-    <string>Manage Scripts...</string>
+    <string>Run Script</string>
+   </property>
+   <property name="shortcut">
+    <string notr="true">F6</string>
+   </property>
+   <property name="autoRepeat">
+    <bool>false</bool>
    </property>
   </action>
   <action name="actionScripts">
    <property name="text">
-    <string>Scripts...</string>
+    <string>Manage Scripts...</string>
    </property>
   </action>
   <action name="actionServerSettings">

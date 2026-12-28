@@ -51,7 +51,7 @@ A scenario can update variables and return values to the client.
 
 ### JavaScript
 
-Open **Server → Scripts** to create scripts that read and update server variables.
+Open **Server → Manage Scripts** to create scripts that read and update server variables.
 Scripts can run manually, on a schedule or in response to server events.
 
 This example toggles the tank inlet valve in the sample project.
@@ -68,7 +68,7 @@ triggers while the server is running.
 Open [tank-cycle.ouasim](examples/tank-cycle.ouasim) and start the server.
 Watch `Tank.LevelPercent` rise to 80% and fall to 20%. Set `Tank.Running` to
 `false` to pause or `true` to resume. Each change appears in the log.
-To switch direction mid-cycle, click **Run Script** or press **F6**.
+To switch direction mid-cycle, choose **Server → Run Script**, click **Run Script** on the toolbar or press **F6**.
 With several enabled manual scripts, use the arrow to choose one. The button
 and **F6** repeat your last choice. Check **Event Log** for the result.
 

@@ -18,7 +18,6 @@
 #include <QDesktopServices>
 #include <QUrl>
 #include <QPushButton>
-#include <QShortcut>
 #include <QThread>
 #include <QTimer>
 
@@ -346,7 +345,6 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionDeleteNode, &QAction::triggered, this, &MainWindow::confirmDeleteNode);
     // Let the native menu finish tracking before presenting the editor.
     connect(ui->actionScripts, &QAction::triggered, this, &MainWindow::showScriptsDialog, Qt::QueuedConnection);
-    connect(ui->actionManageScripts, &QAction::triggered, ui->actionScripts, &QAction::trigger);
     updateScriptMenu();
     connect(ui->actionServerSettings, &QAction::triggered, this, &MainWindow::showServerSettingsDialog);
     connect(ui->actionUserAccounts, &QAction::triggered, this, &MainWindow::showUsersDialog);
@@ -545,6 +543,7 @@ void MainWindow::setupIcons()
     ui->actionStartServer->setIcon(play);
     ui->stopButton->setIcon(stop);
     ui->runScriptButton->setIcon(play);
+    ui->actionRunScript->setIcon(play);
     ui->actionStopServer->setIcon(stop);
     ui->addNodeButton->setIcon(addNode);
     ui->actionAddNode->setIcon(addNode);
@@ -568,10 +567,9 @@ void MainWindow::setupActions()
     scriptMenu->setToolTipsVisible(true);
     ui->runScriptButton->setMenu(scriptMenu);
     connect(scriptMenu, &QMenu::triggered, this, &MainWindow::runManualScript);
-    connect(ui->runScriptButton, &QToolButton::clicked, this, &MainWindow::runSelectedScript);
-    auto *runShortcut = new QShortcut(Qt::Key_F6, ui->runScriptButton);
-    runShortcut->setAutoRepeat(false);
-    connect(runShortcut, &QShortcut::activated, this, &MainWindow::runSelectedScript);
+    connect(ui->runScriptButton, &QToolButton::clicked, ui->actionRunScript, &QAction::trigger);
+    connect(ui->actionRunScript, &QAction::triggered, this, &MainWindow::runSelectedScript);
+    connect(ui->actionRunScript, &QAction::enabledChanged, ui->runScriptButton, &QWidget::setEnabled);
     connect(ui->addNodeButton, &QPushButton::clicked, ui->actionAddNode, &QAction::trigger);
     connect(ui->importModelButton, &QPushButton::clicked, ui->actionImportModel, &QAction::trigger);
     connect(ui->saveButton, &QPushButton::clicked, ui->actionSaveProject, &QAction::trigger);
@@ -814,7 +812,7 @@ void MainWindow::updateScriptMenu()
         menu->setDefaultAction(menu->actions().first());
     if (!menu->isEmpty())
         menu->addSeparator();
-    menu->addAction(ui->actionManageScripts);
+    menu->addAction(ui->actionScripts);
     updateScriptButton();
 }
 
@@ -825,8 +823,8 @@ void MainWindow::updateScriptButton()
 {
     auto *button = ui->runScriptButton;
     const auto *selected = button->menu()->defaultAction();
-    button->setEnabled(_controller && _controller->isRunning() && !_runningScript
-                       && button->menu()->actions().size() > 1);
+    ui->actionRunScript->setEnabled(_controller && _controller->isRunning() && !_runningScript
+                                    && button->menu()->actions().size() > 1);
     button->setToolTip(selected ? tr("Run %1 (F6)").arg(QString(selected->text()).replace("&&", "&"))
                                 : tr("Choose a script to run (F6)"));
 }
@@ -850,7 +848,7 @@ void MainWindow::runSelectedScript()
 ///
 void MainWindow::runManualScript(QAction *action)
 {
-    if (action == ui->actionManageScripts || !ui->runScriptButton->isEnabled() || _runningScript)
+    if (action == ui->actionScripts || !ui->runScriptButton->isEnabled() || _runningScript)
         return;
     _lastScript = action->data().toUuid();
     ui->runScriptButton->menu()->setDefaultAction(action);
