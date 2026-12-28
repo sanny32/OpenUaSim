@@ -1142,11 +1142,11 @@
     </message>
     <message>
         <source>Start Server</source>
-        <translation>Запустить сервер</translation>
+        <translation>Запустить</translation>
     </message>
     <message>
         <source>Stop Server</source>
-        <translation>Остановить сервер</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Add Node</source>
@@ -1162,7 +1162,7 @@
     </message>
     <message>
         <source>Endpoint:</source>
-        <translation>Конечная точка:</translation>
+        <translation>Адрес:</translation>
     </message>
     <message>
         <source>Color theme</source>

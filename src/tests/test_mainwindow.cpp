@@ -2078,8 +2078,17 @@ void TestMainWindow::exportsNamespaceAndLog()
 void TestMainWindow::panelsFitTheDefaultWindow_data()
 {
     QTest::addColumn<int>("language");
-    QTest::newRow("English") << int(AppLanguage::Language::English);
-    QTest::newRow("Russian") << int(AppLanguage::Language::Russian);
+    QTest::addColumn<QFont>("font");
+    QFont font = QApplication::font();
+    if (QFontDatabase::families().contains(QStringLiteral("Segoe UI")))
+        font = QFont(QStringLiteral("Segoe UI"), 9);
+    QTest::newRow("English") << int(AppLanguage::Language::English) << font;
+    QTest::newRow("Russian") << int(AppLanguage::Language::Russian) << font;
+    if (QFontDatabase::families().contains(QStringLiteral("DejaVu Sans"))) {
+        QFont linuxFont(QStringLiteral("DejaVu Sans"));
+        linuxFont.setPixelSize(13);
+        QTest::newRow("Russian-DejaVu") << int(AppLanguage::Language::Russian) << linuxFont;
+    }
 }
 
 void TestMainWindow::panelsFitTheDefaultWindow()
@@ -2087,14 +2096,13 @@ void TestMainWindow::panelsFitTheDefaultWindow()
     QFETCH(int, language);
     AppLanguage::apply(*QCoreApplication::instance(), AppLanguage::Language(language));
     QCoreApplication::processEvents();
-    const QFont windowsFont(QStringLiteral("Segoe UI"), 9);
+    QFETCH(QFont, font);
 
     // Last in the suite: the application style and font change for every widget.
     const QString previousStyle = QApplication::style()->name();
     const QFont previousFont = QApplication::font();
     QApplication::setStyle(new AppStyle);
-    if (QFontDatabase::families().contains(windowsFont.family()))
-        QApplication::setFont(windowsFont);
+    QApplication::setFont(font);
 
     QStringList overflowing;
     {
