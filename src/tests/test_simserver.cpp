@@ -56,6 +56,14 @@ LogEntry::Level levelOf(const QSignalSpy &spy, const QString &text)
     return LogEntry::Level::Error;
 }
 
+///
+/// \brief Generates a certificate matching the default application URI open62541 announces for an LDS.
+///
+GeneratedCertificate discoveryServerCertificate()
+{
+    return CertificateGenerator::generate(QStringLiteral("urn:open62541.unconfigured.application"), {});
+}
+
 }
 
 Q_DECLARE_METATYPE(LogEntry)
@@ -349,19 +357,25 @@ void TestSimServer::diagnosticsCountSubscriptions()
 
 void TestSimServer::registersAtDiscoveryServer()
 {
+    if (!CertificateGenerator::isAvailable())
+        QSKIP("Built without OUASIM_WITH_ENCRYPTION");
+    const GeneratedCertificate ldsCertificate = discoveryServerCertificate();
     TestDiscoveryServer lds;
-    QVERIFY(lds.start());
+    QVERIFY(lds.start(ldsCertificate.certificate, ldsCertificate.privateKey));
     ProjectConfig config = project(_port);
     config.server.discovery = { true, lds.url(), 600 };
+    const GeneratedCertificate own = CertificateGenerator::generate(config.server.applicationUri, {});
     SimServer server;
+    server.setPkiMaterial({ own.certificate, own.privateKey, {}, {} });
     QSignalSpy log(&server, &SimServer::logAppended);
 
     QVERIFY(server.start(config));
     const QString registered = QStringLiteral("Registered at the discovery server %1").arg(lds.url());
-    QTRY_VERIFY(containsMessage(log, registered));
+    QTRY_VERIFY(!server.discoveryStatus().isEmpty());
+    QCOMPARE(server.discoveryStatus(), QStringLiteral("Good"));
+    QVERIFY(containsMessage(log, registered));
     QCOMPARE(levelOf(log, registered), LogEntry::Level::Info);
     QCOMPARE(lds.registeredServers(), QStringList { config.server.applicationUri });
-    QCOMPARE(server.discoveryStatus(), QStringLiteral("Good"));
 
     server.stop();
     QVERIFY(containsMessage(log, QStringLiteral("Unregistered from the discovery server %1").arg(lds.url())));
@@ -371,11 +385,16 @@ void TestSimServer::registersAtDiscoveryServer()
 
 void TestSimServer::logsRegistrationOnlyWhenItChanges()
 {
+    if (!CertificateGenerator::isAvailable())
+        QSKIP("Built without OUASIM_WITH_ENCRYPTION");
+    const GeneratedCertificate ldsCertificate = discoveryServerCertificate();
     TestDiscoveryServer lds;
-    QVERIFY(lds.start());
+    QVERIFY(lds.start(ldsCertificate.certificate, ldsCertificate.privateKey));
     ProjectConfig config = project(_port);
     config.server.discovery = { true, lds.url(), 1 };
+    const GeneratedCertificate own = CertificateGenerator::generate(config.server.applicationUri, {});
     SimServer server;
+    server.setPkiMaterial({ own.certificate, own.privateKey, {}, {} });
     QSignalSpy log(&server, &SimServer::logAppended);
     QSignalSpy renewals(server.uaServer(), &QUaServer::discoveryRegistrationFinished);
 
@@ -409,9 +428,7 @@ void TestSimServer::explainsCertificateRejectedByDiscoveryServer()
 {
     if (!CertificateGenerator::isAvailable())
         QSKIP("Built without OUASIM_WITH_ENCRYPTION");
-    // the URI open62541 announces by default, so the discovery server certificate matches its description
-    const GeneratedCertificate ldsCertificate =
-        CertificateGenerator::generate(QStringLiteral("urn:open62541.unconfigured.application"), {});
+    const GeneratedCertificate ldsCertificate = discoveryServerCertificate();
     const GeneratedCertificate unrelated = CertificateGenerator::generate(QStringLiteral("urn:openuasim:other"), {});
     TestDiscoveryServer lds;
     QVERIFY(lds.start(ldsCertificate.certificate, ldsCertificate.privateKey, { unrelated.certificate }));
@@ -450,8 +467,7 @@ void TestSimServer::checksDiscoveryServerCertificateOnlyWhenAsked()
     QFETCH(bool, ldsTrusted);
     QFETCH(bool, registered);
 
-    const GeneratedCertificate ldsCertificate =
-        CertificateGenerator::generate(QStringLiteral("urn:open62541.unconfigured.application"), {});
+    const GeneratedCertificate ldsCertificate = discoveryServerCertificate();
     TestDiscoveryServer lds;
     QVERIFY(lds.start(ldsCertificate.certificate, ldsCertificate.privateKey));
     ProjectConfig config = project(_port);

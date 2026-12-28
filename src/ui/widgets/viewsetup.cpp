@@ -57,11 +57,15 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void schedulePin();
+    void pin();
+
     QSplitter *_splitter;
+    bool _scheduled = false;
 };
 
 ///
-/// \brief Watches a splitter's resizes; the pin is owned by the splitter.
+/// \brief Watches a splitter until it is shown; the pin is owned by the splitter.
 /// \param splitter Splitter whose side panes to pin.
 ///
 SidePanePin::SidePanePin(QSplitter *splitter)
@@ -69,28 +73,50 @@ SidePanePin::SidePanePin(QSplitter *splitter)
     , _splitter(splitter)
 {
     splitter->installEventFilter(this);
+    if (splitter->isVisible())
+        schedulePin();
 }
 
 ///
-/// \brief Drops the stretch factors of the last pane and, when panes lie between, of the first one
-///        before the first resize that follows the initial layout.
+/// \brief Queues pinning once the splitter is shown, after any synchronous show-time resizes settle.
 /// \param watched Watched splitter.
 /// \param event Event delivered to it.
 /// \return Always false, so the splitter still handles the event.
 ///
 bool SidePanePin::eventFilter(QObject *watched, QEvent *event)
 {
-    // The initial layout distributes the set sizes by stretch; a zero stretch there would keep the raw value.
-    if (event->type() == QEvent::Resize && static_cast<QResizeEvent *>(event)->oldSize().isValid()) {
-        // An unstretched pane keeps its last requested size, which can differ from the laid-out one.
-        _splitter->setSizes(_splitter->sizes());
-        _splitter->setStretchFactor(_splitter->count() - 1, 0);
-        if (_splitter->count() > 2)
-            _splitter->setStretchFactor(0, 0);
-        _splitter->removeEventFilter(this);
-        deleteLater();
-    }
+    if (event->type() == QEvent::Show)
+        schedulePin();
     return QObject::eventFilter(watched, event);
+}
+
+///
+/// \brief Schedules a single queued pin pass after the current show and layout events finish.
+///
+void SidePanePin::schedulePin()
+{
+    if (_scheduled)
+        return;
+    _scheduled = true;
+    QMetaObject::invokeMethod(this, &SidePanePin::pin, Qt::QueuedConnection);
+}
+
+///
+/// \brief Drops the stretch factors of the last pane and, when panes lie between, of the first one
+///        so subsequent resizes keep the side panes at their laid-out widths.
+///
+void SidePanePin::pin()
+{
+    _scheduled = false;
+    if (!_splitter->isVisible())
+        return;
+    // An unstretched pane keeps its last requested size, which can differ from the laid-out one.
+    _splitter->setSizes(_splitter->sizes());
+    _splitter->setStretchFactor(_splitter->count() - 1, 0);
+    if (_splitter->count() > 2)
+        _splitter->setStretchFactor(0, 0);
+    _splitter->removeEventFilter(this);
+    deleteLater();
 }
 
 ///

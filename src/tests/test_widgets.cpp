@@ -203,6 +203,7 @@ private slots:
     void splitByStretchFollowsStretchFactors();
     void splitByStretchKeepsSidePaneWidths();
     void splitByStretchResizesFirstOfTwoPanes();
+    void splitByStretchIgnoresHiddenPreShowResize();
     void applyInitialStateExpandsAndSelects();
     void applyInitialStateFallsBackToFirstRow();
     void selectById();
@@ -1751,6 +1752,33 @@ void TestWidgets::splitByStretchResizesFirstOfTwoPanes()
 
     const QList<int> initial = splitter.sizes();
     splitter.resize(800, 100);
+    QTRY_COMPARE(splitter.sizes().at(1), initial.at(1));
+    QVERIFY(splitter.sizes().at(0) > initial.at(0));
+}
+
+void TestWidgets::splitByStretchIgnoresHiddenPreShowResize()
+{
+    QSplitter splitter;
+    for (int stretch : { 3, 1 }) {
+        auto *pane = new QWidget;
+        QSizePolicy policy = pane->sizePolicy();
+        policy.setHorizontalStretch(stretch);
+        pane->setSizePolicy(policy);
+        splitter.addWidget(pane);
+    }
+    ViewSetup::splitByStretch(&splitter);
+    splitter.resize(400, 100);
+    QResizeEvent hiddenResize(QSize(400, 100), QSize(-1, -1));
+    QCoreApplication::sendEvent(&splitter, &hiddenResize);
+    splitter.resize(800, 100);
+    splitter.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&splitter));
+
+    const QList<int> initial = splitter.sizes();
+    const QByteArray text = QStringLiteral("%1 %2").arg(initial.at(0)).arg(initial.at(1)).toUtf8();
+    QVERIFY2(qAbs(initial.at(0) - 3 * initial.at(1)) <= 6, text.constData());
+
+    splitter.resize(1000, 100);
     QTRY_COMPARE(splitter.sizes().at(1), initial.at(1));
     QVERIFY(splitter.sizes().at(0) > initial.at(0));
 }
