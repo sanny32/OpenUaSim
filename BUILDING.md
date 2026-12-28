@@ -5,6 +5,8 @@ configure `src` with CMake and Ninja, and build Release binaries. Minimum CMake
 and Qt versions are read from the project's CMake files. QUaServer and open62541
 are fetched by CMake; Git and network access are needed on the first build.
 
+The JavaScript runtime requires Qt Qml (Qt Declarative).
+
 ## Windows
 
 ```powershell

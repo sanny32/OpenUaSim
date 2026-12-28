@@ -11,6 +11,7 @@
 #include <QHash>
 #include <QMainWindow>
 #include <QStringList>
+#include <QUuid>
 
 #include "data/typeinfo.h"
 #include "data/variableinfo.h"
@@ -190,6 +191,11 @@ private:
     void copyNodeTo(const QString &nodeId, const QString &parentId);
     void showRenameDialog();
     void renamePendingNode(const QString &browseName);
+    void showScriptsDialog();
+    void updateScriptMenu();
+    void updateScriptButton();
+    void runSelectedScript();
+    void runManualScript(QAction *action);
     void showServerSettingsDialog();
     void applyServerSettingsFromDialog();
     void showAlarmDialog(const VariableInfo &variable);
@@ -205,6 +211,7 @@ private:
     void offerRestartIfRequired();
     void newProject();
     void openProject();
+    void updateRecentProjects();
     bool saveProject();
     bool saveProjectAs();
     void updateWindowTitle();
@@ -218,6 +225,8 @@ private:
     AppTheme *_theme;
     ServerController *_controller = nullptr;
     ProjectDocument *_document = nullptr;
+    QUuid _lastScript;
+    bool _runningScript = false;
     QTimer *_statusTimer;
     QStringList _pendingDeleteIds;
     VariableInfo _pendingAlarmVariable;

@@ -22,6 +22,7 @@
 #include "nodesetloader.h"
 #include "pki/pkiservice.h"
 #include "simserver.h"
+#include "scripting/scriptmanager.h"
 #include "simulation/simulationengine.h"
 
 ///
@@ -32,6 +33,16 @@ class ServerController : public QObject
     Q_OBJECT
 
 public:
+    ///
+    /// \brief Runs an enabled manual script and returns its diagnostic.
+    ///
+    QString runScript(const QUuid &id);
+
+    ///
+    /// \brief Applies enabled scripts without replaying the server start event.
+    ///
+    void setScripts(const QList<ScriptDefinition> &scripts);
+
     /// \brief Number of log entries kept; older ones are dropped first.
     static constexpr int kLogLimit = 5000;
 
@@ -321,6 +332,11 @@ signals:
     void projectChanged();
 
     ///
+    /// \brief Announces changes to the available script bindings.
+    ///
+    void scriptsChanged();
+
+    ///
     /// \brief Announces that a node or endpoint edit changed the project.
     ///
     void projectEdited();
@@ -416,6 +432,7 @@ private:
     void reloadServer();
     QStringList certificateHostnames() const;
     void appendLog(const LogEntry &entry);
+    void publishValues(const QHash<QString, QVariant> &values);
     void handleClientWrite(const QString &nodeId, const QVariant &value);
     void logMethodCall(const QString &methodId, const QString &result);
     void handleAlarmChanged(const QString &nodeId, const QString &state);
@@ -423,6 +440,7 @@ private:
     SimServer _server;
     AddressSpace _addressSpace;
     SimulationEngine _engine;
+    ScriptManager _scripts;
     ProjectConfig _project;
     QList<LogEntry> _log;
     bool _restartRequired = false;

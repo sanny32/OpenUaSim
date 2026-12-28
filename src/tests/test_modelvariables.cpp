@@ -7,6 +7,7 @@
 #include <QUaServer>
 
 #include "server/modelvariables.h"
+#include "server/addressspace.h"
 #include "server/simserver.h"
 
 namespace {
@@ -32,6 +33,7 @@ private slots:
     void initTestCase();
 
     void findsModelVariablesOnly();
+    void scriptBindings();
     void describesVariables();
     void tellsWhichVariablesAreEditable();
     void findsStoredSettings();
@@ -64,6 +66,35 @@ QUaBaseDataVariable &TestModelVariables::variable(const QString &identifier) con
     if (!found)
         qFatal("Tank model has no variable %s", qPrintable(identifier));
     return *found;
+}
+
+///
+/// \brief Imported scalars work without project overrides and retain their model access.
+///
+void TestModelVariables::scriptBindings()
+{
+    AddressSpace space(_ua);
+    QVERIFY(space.build({}).isEmpty());
+    const auto level = serverId("i=1001");
+    const auto mode = serverId("i=1003");
+    const auto targets = space.scriptVariables();
+    QCOMPARE(targets.value(level).name, QStringLiteral("Level"));
+    QCOMPARE(targets.value(level).reference, QStringLiteral("nsu=urn:openuasim:test:tank;i=1001"));
+    QCOMPARE(space.scriptValues().value(targets.value(level).reference).toDouble(), 40.0);
+    QVERIFY(!space.scriptValue(level, 12).isValid());
+    QVERIFY(!targets.contains(serverId("i=1002")));
+    QCOMPARE(space.scriptTarget(targets.value(mode).reference), mode);
+    QVERIFY(!space.scriptValue(mode, "invalid").isValid());
+    const auto original = variable("i=1003").value();
+    const auto next = space.scriptValue(mode, original.toInt() == 0 ? 1 : 0);
+    QVERIFY(next.isValid());
+    QVERIFY(space.setValue(mode, next));
+    QCOMPARE(variable("i=1003").value().toInt(), next.toInt());
+    QCOMPARE(space.scriptValues().value(targets.value(mode).reference), next);
+    QVERIFY(space.setValue(mode, original));
+    QVERIFY(!space.hasVariable(level));
+    space.clear();
+    QVERIFY(space.scriptVariables().isEmpty());
 }
 
 void TestModelVariables::findsModelVariablesOnly()

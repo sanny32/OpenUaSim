@@ -37,7 +37,7 @@ LogPage::LogPage(QWidget *parent)
 
     auto *categoryMenu = new QMenu(ui->categoryButton);
     categoryMenu->addActions({ ui->serverAction, ui->securityAction, ui->sessionsAction,
-                               ui->dataChangesAction });
+                               ui->dataChangesAction, ui->scriptAction });
     ui->categoryButton->setMenu(categoryMenu);
 
     ViewSetup::configureTable(ui->logView);
@@ -138,6 +138,7 @@ void LogPage::applyFilters()
     _filter->setLevelVisible(LogEntry::Level::Warning, ui->warningCheck->isChecked());
     _filter->setLevelVisible(LogEntry::Level::Error, ui->errorCheck->isChecked());
     _filter->setCategoryVisible(LogEntry::Category::Server, ui->serverAction->isChecked());
+    _filter->setCategoryVisible(LogEntry::Category::Script, ui->scriptAction->isChecked());
     _filter->setCategoryVisible(LogEntry::Category::Security, ui->securityAction->isChecked());
     _filter->setCategoryVisible(LogEntry::Category::Session, ui->sessionsAction->isChecked());
     _filter->setCategoryVisible(LogEntry::Category::DataChanges, ui->dataChangesAction->isChecked());

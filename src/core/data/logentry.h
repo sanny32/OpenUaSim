@@ -24,7 +24,7 @@ struct LogEntry
     ///
     /// \brief Subsystem that produced the entry.
     ///
-    enum class Category { Server, Session, Security, DataChanges };
+    enum class Category { Server, Session, Security, DataChanges, Script };
 
     /// \brief Time the entry was produced.
     QDateTime time;
@@ -36,4 +36,12 @@ struct LogEntry
     QString message;
     /// \brief Component name.
     QString source;
+
+    ///
+    /// \brief Includes the script name in views without a separate source column.
+    ///
+    QString displayMessage() const
+    {
+        return category == Category::Script ? QStringLiteral("[") + source + QStringLiteral("] ") + message : message;
+    }
 };

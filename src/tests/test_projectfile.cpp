@@ -84,6 +84,30 @@ class TestProjectFile : public QObject
     Q_OBJECT
 
 private slots:
+    void scripts()
+    {
+        ProjectConfig project;
+        ScriptDefinition script;
+        script.name = "Motor";
+        script.source = "const x = 'Привет';\n\nlog.info(x);\n";
+        script.trigger = ScriptDefinition::OnWrite;
+        script.nodeId = "nsu=urn:motor;i=42";
+        script.enabled = true;
+        project.scripts.append(script);
+        const auto json = ProjectFile::toJson(project);
+        const auto loaded = ProjectFile::fromJson(json);
+        QVERIFY(loaded.error.isEmpty());
+        QCOMPARE(loaded.project.scripts.size(), 1);
+        QCOMPARE(loaded.project.scripts.first().source, script.source);
+        QCOMPARE(ProjectFile::toJson(loaded.project), json);
+        project.scripts.append(script);
+        QVERIFY(!ProjectFile::fromJson(ProjectFile::toJson(project)).error.isEmpty());
+        QVERIFY(!ProjectFile::fromJson(QByteArray(json).replace("onWrite", "invalid")).error.isEmpty());
+        QVERIFY(!ProjectFile::fromJson(QByteArray(json).replace("onWrite", "periodic")).error.isEmpty());
+        QVERIFY(ProjectFile::fromJson(QByteArray(json).replace("\"formatVersion\": 4", "\"formatVersion\": 3"))
+                    .project.scripts.isEmpty());
+    }
+
     void defaultProjectRoundTrips();
     void loadsLegacyAccess_data();
     void loadsLegacyAccess();

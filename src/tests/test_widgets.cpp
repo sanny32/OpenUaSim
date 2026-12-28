@@ -13,6 +13,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
+#include <QMenu>
+#include <QStyleOptionToolButton>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
@@ -163,6 +165,7 @@ private slots:
     void appStyleSelectedTab();
     void appStyleEnlargesTabsAndToolbar();
     void appStyleSpacesToolbarButtonLabels();
+    void toolbarScriptMenuGeometry();
     void appStyleEnlargesMenuItems();
     void eventLogUsesCompactRows();
     void eventLogHeightShowsWholeRows();
@@ -490,7 +493,7 @@ void TestWidgets::eventLogShowsAndClears()
 
     auto *view = widget.findChild<QTableView *>();
     QCOMPARE(view->model(), &model);
-    QVERIFY(view->isColumnHidden(LogModel::ColCategory));
+    QVERIFY(!view->isColumnHidden(LogModel::ColCategory));
 
     auto *clear = widget.findChild<QToolButton *>(QStringLiteral("clearButton"));
     QVERIFY(!clear->icon().isNull());
@@ -560,7 +563,12 @@ void TestWidgets::eventLogCopiesSelectedEntry()
     second.time = time;
     second.level = LogEntry::Level::Error;
     second.message = QStringLiteral("TCP 0\t| SC 0\t| Cannot validate the server certificate");
-    model.setItems({ first, second });
+    LogEntry script;
+    script.time = time;
+    script.category = LogEntry::Category::Script;
+    script.source = QStringLiteral("Reverse flow");
+    script.message = QStringLiteral("Fill selected.");
+    model.setItems({ first, second, script });
     const QString stamp = Formatting::preciseDateTime(time);
     EventLogWidget widget;
     widget.setLogModel(&model);
@@ -585,6 +593,9 @@ void TestWidgets::eventLogCopiesSelectedEntry()
     view->selectRow(0);
     QTest::keySequence(view, QKeySequence::Copy);
     QCOMPARE(QGuiApplication::clipboard()->text(), stamp + QStringLiteral("\tINFO\t") + first.message);
+    view->selectRow(2);
+    copy->trigger();
+    QCOMPARE(QGuiApplication::clipboard()->text(), stamp + QStringLiteral("\tINFO\t[Reverse flow] Fill selected."));
 }
 
 ///
@@ -861,6 +872,49 @@ void TestWidgets::appStyleEnlargesMenuItems()
 
     item.menuItemType = QStyleOptionMenuItem::Separator;
     QVERIFY(style.sizeFromContents(QStyle::CT_MenuItem, &item, contents).height() < 28);
+}
+
+///
+/// \brief The menu hit area must leave room for the full script label in either layout direction.
+///
+void TestWidgets::toolbarScriptMenuGeometry()
+{
+    AppStyle style;
+    QToolButton button;
+    QMenu menu;
+    button.setProperty(AppStyle::toolbarProperty, true);
+    button.setStyle(&style);
+    button.setMenu(&menu);
+    button.setPopupMode(QToolButton::MenuButtonPopup);
+    button.setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button.setText(QStringLiteral("Run Script"));
+    button.setIcon(style.standardIcon(QStyle::SP_MediaPlay));
+    button.setIconSize(QSize(18, 18));
+    button.resize(button.sizeHint());
+    QPushButton reference(button.icon(), button.text());
+    reference.setProperty(AppStyle::toolbarProperty, true);
+    reference.setStyle(&style);
+    reference.resize(button.size());
+    const QRect frame(0, 0, 6, button.height());
+    for (bool enabled : { false, true }) {
+        button.setEnabled(enabled);
+        reference.setEnabled(enabled);
+        QCOMPARE(button.grab(frame).toImage(), reference.grab(frame).toImage());
+    }
+    for (auto direction : { Qt::LeftToRight, Qt::RightToLeft }) {
+        button.setLayoutDirection(direction);
+        QStyleOptionToolButton option;
+        option.initFrom(&button);
+        option.features = QStyleOptionToolButton::MenuButtonPopup | QStyleOptionToolButton::HasMenu;
+        const auto arrow = style.subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButtonMenu, &button);
+        const auto main = style.subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButton, &button);
+        QVERIFY(arrow.width() >= 24);
+        QVERIFY(main.width() >= button.iconSize().width() + button.fontMetrics().horizontalAdvance(button.text()) + 24);
+        QVERIFY(!main.intersects(arrow));
+        QCOMPARE(arrow.left() < main.left(), direction == Qt::RightToLeft);
+        QCOMPARE(style.hitTestComplexControl(QStyle::CC_ToolButton, &option, arrow.center(), &button),
+                 QStyle::SC_ToolButtonMenu);
+    }
 }
 
 void TestWidgets::appStyleSpacesToolbarButtonLabels()

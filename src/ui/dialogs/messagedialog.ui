@@ -6,14 +6,8 @@
    <size><width>360</width><height>0</height></size>
   </property>
   <layout class="QVBoxLayout" name="mainLayout">
-   <property name="spacing"><number>0</number></property>
-   <property name="leftMargin"><number>0</number></property>
-   <property name="topMargin"><number>0</number></property>
-   <property name="rightMargin"><number>0</number></property>
-   <property name="bottomMargin"><number>0</number></property>
    <item>
     <widget class="QWidget" name="contentArea" native="true">
-     <property name="autoFillBackground"><bool>true</bool></property>
      <layout class="QHBoxLayout" name="contentLayout">
       <property name="spacing"><number>16</number></property>
       <property name="leftMargin"><number>24</number></property>
@@ -55,21 +49,8 @@
     </widget>
    </item>
    <item>
-    <widget class="QFrame" name="footerSeparator">
-     <property name="frameShape"><enum>QFrame::StyledPanel</enum></property>
-     <property name="minimumSize"><size><width>0</width><height>1</height></size></property>
-     <property name="maximumSize"><size><width>16777215</width><height>1</height></size></property>
-     <property name="separator" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item>
     <widget class="QWidget" name="footer" native="true">
      <layout class="QHBoxLayout" name="footerLayout">
-      <property name="spacing"><number>10</number></property>
-      <property name="leftMargin"><number>16</number></property>
-      <property name="topMargin"><number>14</number></property>
-      <property name="rightMargin"><number>16</number></property>
-      <property name="bottomMargin"><number>14</number></property>
       <item>
        <widget class="QPushButton" name="alternativeButton">
         <property name="minimumSize"><size><width>96</width><height>0</height></size></property>

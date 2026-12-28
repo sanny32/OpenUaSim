@@ -20,6 +20,7 @@ RenameNodeDialog::RenameNodeDialog(const QString &browseName, QWidget *parent)
     : AppBaseDialog(parent), ui(new Ui::RenameNodeDialog)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->nameLabel->setText(tr("New name of '%1':").arg(browseName));
     ui->nameEdit->setText(browseName);
     ui->nameEdit->selectAll();

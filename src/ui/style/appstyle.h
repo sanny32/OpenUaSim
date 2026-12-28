@@ -178,6 +178,8 @@ private:
     void drawAccentButton(const QStyleOption *option, QPainter *painter, const QColor &accent) const;
     void drawPrimaryButton(const QStyleOption *option, QPainter *painter) const;
     void drawTabShape(const QStyleOption *option, QPainter *painter) const;
+    void drawToolbarButton(const QStyleOptionButton &button, const QRect &labelRect,
+                           QPainter *painter, const QWidget *widget) const;
     void drawToolbarButtonLabel(const QStyleOptionButton *button, QPainter *painter) const;
     void setKeyboardCues(bool on);
     static bool followsBranchIndicator(const QStyleOptionViewItem *item, const QWidget *widget);

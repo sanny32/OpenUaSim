@@ -16,6 +16,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QSet>
+#include <QMetaEnum>
 #include <QSysInfo>
 
 #include <tuple>
@@ -796,6 +797,82 @@ ProjectFile::LoadResult failure(const QString &error)
 
 namespace ProjectFile {
 
+namespace {
+///
+/// \brief Preserves blank lines and the final newline for source control.
+///
+QJsonArray scriptsToJson(const QList<ScriptDefinition> &scripts)
+{
+    QJsonArray result;
+    const auto types = QMetaEnum::fromType<ScriptDefinition::Trigger>();
+    for (const auto &script : scripts) {
+        QString type = QString::fromLatin1(types.valueToKey(script.trigger));
+        type[0] = type.at(0).toLower();
+        QJsonObject trigger { { "type", type } };
+        if (script.trigger == ScriptDefinition::Periodic)
+            trigger["intervalMs"] = script.intervalMs;
+        if (script.trigger >= ScriptDefinition::OnWrite)
+            trigger["nodeId"] = script.nodeId;
+        result.append(QJsonObject {
+            { "id", script.id.toString(QUuid::WithoutBraces) }, { "name", script.name },
+            { "description", script.description }, { "enabled", script.enabled },
+            { "trigger", trigger }, { "source", QJsonArray::fromStringList(script.source.split('\n')) }
+        });
+    }
+    return result;
+}
+
+///
+/// \brief Validates persistent bindings before any JavaScript engine is created.
+///
+bool readScripts(const QJsonValue &value, QList<ScriptDefinition> &scripts)
+{
+    if (!value.isArray())
+        return false;
+    QSet<QUuid> ids;
+    const auto types = QMetaEnum::fromType<ScriptDefinition::Trigger>();
+    for (const auto entry : value.toArray()) {
+        const auto object = entry.toObject();
+        ScriptDefinition script;
+        script.id = QUuid(object["id"].toString());
+        script.name = object["name"].toString();
+        script.description = object["description"].toString();
+        script.enabled = object["enabled"].toBool();
+        const auto trigger = object["trigger"].toObject();
+        QString type = trigger["type"].toString();
+        if (script.id.isNull() || ids.contains(script.id) || script.name.trimmed().isEmpty()
+            || !object["enabled"].isBool() || !object["source"].isArray() || type.isEmpty())
+            return false;
+        ids.insert(script.id);
+        type[0] = type.at(0).toUpper();
+        const int key = types.keyToValue(type.toLatin1().constData());
+        if (key < 0)
+            return false;
+        script.trigger = static_cast<ScriptDefinition::Trigger>(key);
+        if (script.trigger == ScriptDefinition::Periodic) {
+            script.intervalMs = trigger["intervalMs"].toInt();
+            if (script.intervalMs < 1)
+                return false;
+        }
+        if (script.trigger >= ScriptDefinition::OnWrite) {
+            script.nodeId = trigger["nodeId"].toString();
+            if (script.nodeId.trimmed().isEmpty())
+                return false;
+        }
+        QStringList lines;
+        for (const auto line : object["source"].toArray()) {
+            if (!line.isString())
+                return false;
+            lines.append(line.toString());
+        }
+        script.source = lines.join('\n');
+        scripts.append(script);
+    }
+    return true;
+}
+
+}
+
 ///
 /// \brief Returns the file name filter of project files for file dialogs.
 /// \return Filter such as "OpenUaSim project (*.ouasim)".
@@ -847,6 +924,7 @@ QByteArray toJson(const ProjectConfig &project)
 
     const QJsonObject root {
         { QStringLiteral("formatVersion"), kFormatVersion },
+        { "scripts", scriptsToJson(project.scripts) },
         { QStringLiteral("server"), server },
         { QStringLiteral("endpoints"), endpoints },
         { QStringLiteral("users"), users },
@@ -884,6 +962,8 @@ LoadResult fromJson(const QByteArray &json)
 
     LoadResult result;
     ProjectConfig &project = result.project;
+    if (version >= 4 && root.contains("scripts") && !readScripts(root["scripts"], project.scripts))
+        return failure(tr("Invalid script at index %1").arg(project.scripts.size()));
 
     const QJsonObject server = root.value(QStringLiteral("server")).toObject();
     project.server.applicationName =

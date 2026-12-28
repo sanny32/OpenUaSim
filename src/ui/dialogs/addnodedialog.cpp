@@ -47,6 +47,7 @@ AddNodeDialog::AddNodeDialog(const QList<NodeDefinition> &nodes, const QString &
     , _usedIds(ProjectNodes::nodeIds(nodes))
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ViewSetup::configureAccessCombo(ui->accessCombo);
     const QString objects = tr("Objects");
     ui->parentCombo->addItem(AppIcons::icon(QStringLiteral("folder")), objects, QString());

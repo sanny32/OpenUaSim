@@ -33,7 +33,9 @@ enum Role {
     /// \brief Whether a line sets the row apart from the rows above it (bool).
     SeparatorAbove,
     /// \brief Whether the item text is shown quieter than the rest (bool).
-    Muted
+    Muted,
+    /// \brief Number of leading characters to emphasize (int).
+    BoldPrefixLength
 };
 
 ///

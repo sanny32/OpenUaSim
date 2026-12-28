@@ -42,6 +42,7 @@ ServerController::ServerController(QObject *parent)
     : QObject(parent)
     , _addressSpace(_server.uaServer())
     , _engine(&_addressSpace)
+    , _scripts(&_addressSpace)
     , _nodeSets(_server)
     , _methods(_server.uaServer(), &_addressSpace)
     , _pki(_server)
@@ -51,16 +52,19 @@ ServerController::ServerController(QObject *parent)
     connect(&_server, &SimServer::sessionsChanged, this, &ServerController::sessionsChanged);
     connect(&_server, &SimServer::startFailed, this, &ServerController::startFailed);
     connect(&_server, &SimServer::startWarning, this, &ServerController::startWarning);
-    connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::valuesChanged);
+    _addressSpace.setScriptManager(&_scripts);
+    connect(&_scripts, &ScriptManager::valuesChanged, this, &ServerController::valuesChanged);
+    connect(&_scripts, &ScriptManager::logged, this, &ServerController::appendLog);
+    connect(&_engine, &SimulationEngine::valuesUpdated, this, &ServerController::publishValues);
     connect(&_addressSpace, &AddressSpace::valueWrittenByClient, this, &ServerController::handleClientWrite);
     connect(&_addressSpace, &AddressSpace::qualityChanged, this, &ServerController::variableQualityChanged);
-    connect(&_addressSpace, &AddressSpace::valuesSetByMethod, this, &ServerController::valuesChanged);
+    connect(&_addressSpace, &AddressSpace::valuesSetByMethod, this, &ServerController::publishValues);
     connect(&_addressSpace, &AddressSpace::methodCalled, this, &ServerController::logMethodCall);
     connect(&_addressSpace, &AddressSpace::alarmChanged, this, &ServerController::handleAlarmChanged);
     connect(&_nodeSets, &NodeSetLoader::logAppended, this, &ServerController::appendLog);
     connect(&_nodeSets, &NodeSetLoader::nodesAdded, &_methods, &MethodResponder::bind);
     connect(&_methods, &MethodResponder::methodCalled, this, &ServerController::logMethodCall);
-    connect(&_methods, &MethodResponder::valuesSetByMethod, this, &ServerController::valuesChanged);
+    connect(&_methods, &MethodResponder::valuesSetByMethod, this, &ServerController::publishValues);
     connect(&_pki, &PkiService::certificatesChanged, this, &ServerController::certificatesChanged);
     connect(&_pki, &PkiService::restartRequired, this, [this] { setRestartRequired(true); });
     connect(&_pki, &PkiService::logAppended, this, &ServerController::appendLog);
@@ -73,8 +77,7 @@ ServerController::~ServerController()
 {
     if (_importThread)
         _importThread->wait();
-    _engine.stop();
-    _server.stop();
+    stop();
 }
 
 ///
@@ -97,6 +100,7 @@ void ServerController::transferToThread(QThread *target)
 ///
 void ServerController::setProject(const ProjectConfig &project)
 {
+    _scripts.reset();
     _project = project;
     ProjectNodes::assignMissingNodeIds(_project.nodes);
     const QStringList loaded = _nodeSets.loaded();
@@ -108,6 +112,8 @@ void ServerController::setProject(const ProjectConfig &project)
     }
     _nodeSets.loadAll(_project.nodeSetFiles);
     rebuildNodes();
+    if (isRunning())
+        _scripts.activate(_project.scripts, false);
 }
 
 ///
@@ -220,6 +226,7 @@ void ServerController::importNodeSetAsync(const QString &fileName)
 ///
 void ServerController::moveRuntimeTo(QThread *target)
 {
+    _scripts.moveToThread(target);
     _engine.moveToThread(target);
     _addressSpace.moveToThread(target);
     _methods.moveToThread(target);
@@ -951,6 +958,7 @@ bool ServerController::start()
     if (!_server.start(_project))
         return false;
     _engine.start();
+    _scripts.activate(_project.scripts, true);
     setRestartRequired(false);
     return true;
 }
@@ -960,6 +968,7 @@ bool ServerController::start()
 ///
 void ServerController::stop()
 {
+    _scripts.stop();
     _engine.stop();
     _server.stop();
     setRestartRequired(false);
@@ -1121,5 +1130,44 @@ void ServerController::handleClientWrite(const QString &nodeId, const QVariant &
 {
     appendLog(LogMapper::entry(LogEntry::Level::Info, LogEntry::Category::DataChanges,
                                tr("Client wrote %1 to %2").arg(Formatting::value(value), nodeId)));
-    emit valuesChanged({ { nodeId, value } });
+    publishValues({ { nodeId, value } });
+}
+
+///
+/// \brief Applies enabled scripts without replaying the server start event.
+///
+void ServerController::setScripts(const QList<ScriptDefinition> &scripts)
+{
+    _project.scripts = scripts;
+    if (isRunning())
+        _scripts.activate(_project.scripts, false);
+    emit scriptsChanged();
+    emit projectEdited();
+}
+
+///
+/// \brief Runs an enabled manual script and returns its diagnostic.
+///
+QString ServerController::runScript(const QUuid &id)
+{
+    if (!isRunning())
+        return tr("Start the server first.");
+    return _scripts.runManual(id);
+}
+
+///
+/// \brief A synchronous change handler may have replaced a value before its original notification arrives.
+///
+void ServerController::publishValues(const QHash<QString, QVariant> &values)
+{
+    if (_project.scripts.isEmpty()) {
+        emit valuesChanged(values);
+        return;
+    }
+    auto current = values;
+    for (auto it = current.begin(); it != current.end(); ++it) {
+        if (_addressSpace.hasVariable(it.key()))
+            it.value() = _addressSpace.value(it.key());
+    }
+    emit valuesChanged(current);
 }

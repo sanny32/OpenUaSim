@@ -13,6 +13,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDir>
 #include <QFileDialog>
 #include <QDesktopServices>
 #include <QUrl>
@@ -42,6 +43,7 @@
 #include "recentdirectories.h"
 #include "server/servercontroller.h"
 #include "server/serverlaunch.h"
+#include "scriptsdialog.h"
 #include "serversettingsdialog.h"
 #include "settingsstore.h"
 #include "subscriptionsdialog.h"
@@ -147,6 +149,7 @@ MainWindow::MainWindow(AppTheme *theme, QWidget *parent)
     connect(ui->logPage, &LogPage::exportRequested, this, &MainWindow::exportLog);
     connect(ui->sessionsPage, &SessionsPage::subscriptionsRequested, this, &MainWindow::showSubscriptions);
     handleTabChange(ui->tabWidget->currentIndex());
+    connect(ui->menuFile, &QMenu::aboutToShow, this, &MainWindow::updateRecentProjects);
     restoreSettings();
 }
 
@@ -318,6 +321,9 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionRestartServer, &QAction::triggered, controller, &ServerController::restart);
 
     connect(controller, &ServerController::projectChanged, this, &MainWindow::reloadSnapshot);
+    connect(controller, &ServerController::projectChanged, this, &MainWindow::updateScriptMenu);
+    connect(controller, &ServerController::scriptsChanged, this, &MainWindow::updateScriptMenu);
+    connect(controller, &ServerController::runningChanged, this, &MainWindow::updateScriptButton);
     connect(controller, &ServerController::runningChanged, this, &MainWindow::refreshStatus);
     connect(controller, &ServerController::sessionsChanged, this, &MainWindow::refreshSessions);
     connect(controller, &ServerController::valuesChanged, ui->objectsPage, &ObjectsPage::updateValues);
@@ -337,6 +343,9 @@ void MainWindow::setController(ServerController *controller)
     connect(ui->actionCopyNode, &QAction::triggered, this, &MainWindow::copyNode);
     connect(ui->actionPasteNode, &QAction::triggered, this, &MainWindow::pasteNode);
     connect(ui->actionDeleteNode, &QAction::triggered, this, &MainWindow::confirmDeleteNode);
+    // Let the native menu finish tracking before presenting the editor.
+    connect(ui->actionScripts, &QAction::triggered, this, &MainWindow::showScriptsDialog, Qt::QueuedConnection);
+    updateScriptMenu();
     connect(ui->actionServerSettings, &QAction::triggered, this, &MainWindow::showServerSettingsDialog);
     connect(ui->actionUserAccounts, &QAction::triggered, this, &MainWindow::showUsersDialog);
     _certificateActions = new CertificateActions(*controller, ui->certificatesPage, this);
@@ -401,6 +410,20 @@ void MainWindow::setDocument(ProjectDocument *document)
     connect(document, &ProjectDocument::fileNameChanged, this, &MainWindow::updateWindowTitle);
     connect(document, &ProjectDocument::modifiedChanged, this, &MainWindow::updateWindowTitle);
     updateWindowTitle();
+}
+
+///
+/// \brief Refreshes the history when File opens so other windows' changes are visible.
+///
+void MainWindow::updateRecentProjects()
+{
+    ui->menuRecent->clear();
+    const auto files = ProjectDocument::recentFiles();
+    ui->menuRecent->setEnabled(_document && !files.isEmpty());
+    for (const auto &path : files) {
+        const auto label = QDir::toNativeSeparators(path).replace("&", "&&");
+        ui->menuRecent->addAction(label, this, [this, path] { requestProject(path); });
+    }
 }
 
 ///
@@ -519,6 +542,8 @@ void MainWindow::setupIcons()
     ui->startButton->setIcon(play);
     ui->actionStartServer->setIcon(play);
     ui->stopButton->setIcon(stop);
+    ui->runScriptButton->setIcon(play);
+    ui->actionRunScript->setIcon(play);
     ui->actionStopServer->setIcon(stop);
     ui->addNodeButton->setIcon(addNode);
     ui->actionAddNode->setIcon(addNode);
@@ -538,6 +563,13 @@ void MainWindow::setupActions()
 {
     connect(ui->startButton, &QPushButton::clicked, ui->actionStartServer, &QAction::trigger);
     connect(ui->stopButton, &QPushButton::clicked, ui->actionStopServer, &QAction::trigger);
+    auto *scriptMenu = new QMenu(ui->runScriptButton);
+    scriptMenu->setToolTipsVisible(true);
+    ui->runScriptButton->setMenu(scriptMenu);
+    connect(scriptMenu, &QMenu::triggered, this, &MainWindow::runManualScript);
+    connect(ui->runScriptButton, &QToolButton::clicked, ui->actionRunScript, &QAction::trigger);
+    connect(ui->actionRunScript, &QAction::triggered, this, &MainWindow::runSelectedScript);
+    connect(ui->actionRunScript, &QAction::enabledChanged, ui->runScriptButton, &QWidget::setEnabled);
     connect(ui->addNodeButton, &QPushButton::clicked, ui->actionAddNode, &QAction::trigger);
     connect(ui->importModelButton, &QPushButton::clicked, ui->actionImportModel, &QAction::trigger);
     connect(ui->saveButton, &QPushButton::clicked, ui->actionSaveProject, &QAction::trigger);
@@ -690,6 +722,7 @@ void MainWindow::changeEvent(QEvent *event)
 void MainWindow::retranslate()
 {
     ui->retranslateUi(this);
+    updateScriptButton();
     const QList<QAction *> pageActions = _pageActions->actions();
     for (QAction *action : pageActions)
         action->setText(ui->tabWidget->tabText(action->data().toInt()));
@@ -755,6 +788,75 @@ void MainWindow::applyStatus(const ServerStatus &status)
     ui->actionRestartServer->setEnabled(status.running);
     _statusWidget->setServerStatus(status);
     ui->statusPage->setStatus(status);
+}
+
+///
+/// \brief Preserves the last selection by ID across renames and project edits.
+///
+void MainWindow::updateScriptMenu()
+{
+    auto *menu = ui->runScriptButton->menu();
+    menu->clear();
+    for (const auto &script : _controller->project().scripts) {
+        if (!script.enabled || script.trigger != ScriptDefinition::Manual)
+            continue;
+        auto *action = menu->addAction(ui->runScriptButton->icon(), QString(script.name).replace("&", "&&"));
+        action->setData(script.id);
+        action->setToolTip(script.description);
+        if (script.id == _lastScript)
+            menu->setDefaultAction(action);
+    }
+    if (!menu->defaultAction())
+        _lastScript = {};
+    if (menu->actions().size() == 1)
+        menu->setDefaultAction(menu->actions().first());
+    if (!menu->isEmpty())
+        menu->addSeparator();
+    menu->addAction(ui->actionScripts);
+    updateScriptButton();
+}
+
+///
+/// \brief Keeps the repeat shortcut and toolbar label independent of script name length.
+///
+void MainWindow::updateScriptButton()
+{
+    auto *button = ui->runScriptButton;
+    const auto *selected = button->menu()->defaultAction();
+    ui->actionRunScript->setEnabled(_controller && _controller->isRunning() && !_runningScript
+                                    && button->menu()->actions().size() > 1);
+    button->setToolTip(selected ? tr("Run %1 (F6)").arg(QString(selected->text()).replace("&&", "&"))
+                                : tr("Choose a script to run (F6)"));
+}
+
+///
+/// \brief Requires an explicit choice when several scripts are available for the first run.
+///
+void MainWindow::runSelectedScript()
+{
+    auto *button = ui->runScriptButton;
+    if (!button->isEnabled())
+        return;
+    if (auto *action = button->menu()->defaultAction())
+        runManualScript(action);
+    else
+        button->menu()->popup(button->mapToGlobal(QPoint(0, button->height())));
+}
+
+///
+/// \brief Runs the saved manual binding and leaves its diagnostics in the event log.
+///
+void MainWindow::runManualScript(QAction *action)
+{
+    if (action == ui->actionScripts || !ui->runScriptButton->isEnabled() || _runningScript)
+        return;
+    _lastScript = action->data().toUuid();
+    ui->runScriptButton->menu()->setDefaultAction(action);
+    _runningScript = true;
+    updateScriptButton();
+    _controller->runScript(_lastScript);
+    _runningScript = false;
+    updateScriptButton();
 }
 
 ///
@@ -1328,6 +1430,18 @@ void MainWindow::showNewVersion(const QString &version, const QString &url)
 void MainWindow::showOpcUaInfo()
 {
     auto *dialog = new OpcUaInfoDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
+}
+
+///
+/// \brief Opens the script editor for the active server session.
+///
+void MainWindow::showScriptsDialog()
+{
+    if (_busy || !_controller || findChild<ScriptsDialog *>())
+        return;
+    auto *dialog = new ScriptsDialog(*_controller, ui->objectsPage->addressTree(), ui->objectsPage->methods(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
 }

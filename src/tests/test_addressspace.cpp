@@ -50,6 +50,22 @@ class TestAddressSpace : public QObject
     Q_OBJECT
 
 private slots:
+    void scriptTargetsMatchRuntime()
+    {
+        QUaServer server;
+        AddressSpace space(&server);
+        const auto scalar = variable("Counter", "UInt16");
+        auto array = variable("Samples", "Double");
+        array.arrayLength = 2;
+        QVERIFY(space.build({ folder("Test", { scalar, array }) }).isEmpty());
+        const auto targets = space.scriptVariables();
+        QCOMPARE(targets.size(), 1);
+        QCOMPARE(targets.value(scalar.nodeId).name, scalar.browseName);
+        QCOMPARE(targets.value(scalar.nodeId).reference, space.scriptValues().firstKey());
+        space.clear();
+        QVERIFY(space.scriptVariables().isEmpty());
+    }
+
     void buildsDefaultProject();
     void appliesDataTypeAndInitialValue();
     void convertsIncompatibleInitialValueToDefault();

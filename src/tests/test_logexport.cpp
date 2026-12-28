@@ -59,6 +59,10 @@ void TestLogExport::writesEntryFields()
     QCOMPARE(lines.size(), 2);
     QCOMPARE(lines.at(1), QStringLiteral("%1,WARNING,Session,Server,Session opened")
                               .arg(Formatting::preciseDateTime(logged.time)));
+    auto script = entry("High level");
+    script.category = LogEntry::Category::Script;
+    script.source = "Tank, inlet";
+    QVERIFY(LogExport::toCsv({ script }).endsWith(",WARNING,Script,\"Tank, inlet\",High level\r\n"));
 }
 
 void TestLogExport::quotesSpecialCharacters()

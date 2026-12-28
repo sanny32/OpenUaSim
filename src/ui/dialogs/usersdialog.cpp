@@ -39,6 +39,7 @@ UsersDialog::UsersDialog(const QList<UserAccount> &users, QWidget *parent)
     , ui(new Ui::UsersDialog)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->addUserButton->setIcon(AppIcons::icon(QStringLiteral("add-circle")));
     ui->removeUserButton->setIcon(AppIcons::icon(QStringLiteral("trash")));
     for (const UserAccount &user : users)

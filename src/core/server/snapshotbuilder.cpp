@@ -21,6 +21,7 @@
 #include "modelvariables.h"
 #include "project/projectnodes.h"
 #include "simserver.h"
+#include "scripting/scriptmanager.h"
 #include "snapshotbuilder.h"
 #include "typecatalog.h"
 #include "variableproperties.h"
@@ -204,6 +205,30 @@ void collectMethodIds(const QList<TreeNode> &nodes, QStringList &methodIds)
     }
 }
 
+///
+/// \brief Counts periodic scripts between ticks and keeps manual scripts separate from event handlers.
+/// \param manager Active script bindings, if the address space has a dispatcher.
+/// \param summary Receives one category per enabled script.
+///
+void collectScriptActivity(const ScriptManager *manager, ScriptSummary &summary)
+{
+    if (!manager)
+        return;
+    const auto statuses = manager->statuses();
+    for (const auto &status : statuses) {
+        if (!status.error.isEmpty())
+            ++summary.failed;
+        else if (status.trigger == ScriptDefinition::Periodic)
+            ++summary.periodic;
+        else if (status.runs && (status.trigger == ScriptDefinition::Manual || status.trigger == ScriptDefinition::OnStart))
+            ++summary.completed;
+        else if (status.trigger == ScriptDefinition::Manual)
+            ++summary.ready;
+        else
+            ++summary.waiting;
+    }
+}
+
 }
 
 namespace SnapshotBuilder {
@@ -289,6 +314,7 @@ ServerStatus status(const ProjectConfig &project, const SimServer &server, const
 
     ServerStatus status;
     status.running = server.isRunning();
+    status.scripts.total = int(project.scripts.size());
     status.primaryEndpoint = listener.ok() ? QStringLiteral("opc.tcp://%1:%2").arg(listener.hostname).arg(listener.port)
                                            : QString();
     status.applicationUri = project.server.applicationUri;
@@ -300,6 +326,7 @@ ServerStatus status(const ProjectConfig &project, const SimServer &server, const
     status.discoveryServerUrl = discovery.enabled ? discovery.url.trimmed() : QString();
     status.discoveryStatus = server.discoveryStatus();
     if (status.running) {
+        collectScriptActivity(addressSpace.scriptManager(), status.scripts);
         status.startTime = server.startTime();
         status.uptimeSeconds = qMax<qint64>(0, server.startTime().secsTo(now));
         // Settings edited while running apply on the next start.

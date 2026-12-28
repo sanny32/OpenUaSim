@@ -1,4 +1,4 @@
-set(OUASIM_QUASERVER_TAG "v2.0.0" CACHE STRING "QUaServer git tag or commit to fetch")
+set(OUASIM_QUASERVER_TAG "v2.0.1" CACHE STRING "QUaServer git tag or commit to fetch")
 option(OUASIM_WITH_ENCRYPTION "Build QUaServer with OpenSSL encryption support" ON)
 
 include(FetchContent)
@@ -23,6 +23,9 @@ FetchContent_MakeAvailable(QUaServer)
 include("${CMAKE_CURRENT_LIST_DIR}/dependency_version.cmake")
 get_directory_property(quaserver_version DIRECTORY "${quaserver_SOURCE_DIR}" DEFINITION QUaServer_VERSION)
 ouasim_dependency_revision("${quaserver_SOURCE_DIR}" "${quaserver_version}" OUASIM_QUASERVER_REVISION)
+if(OUASIM_QUASERVER_REVISION)
+    message(STATUS "  QUaServer version      : ${OUASIM_QUASERVER_REVISION}")
+endif()
 configure_file("${CMAKE_CURRENT_LIST_DIR}/dependency_versions.h.in"
     "${PROJECT_BINARY_DIR}/generated/dependency_versions.h" @ONLY)
 

@@ -22,6 +22,7 @@ SubscriptionsDialog::SubscriptionsDialog(const SessionInfo &session, QWidget *pa
     , _model(new SubscriptionsModel(this))
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->sessionLabel->setText(tr("Subscriptions of session '%1' (%2)").arg(session.name, session.sessionId));
     ViewSetup::configureTable(ui->subscriptionsView);
     ui->subscriptionsView->setModel(_model);

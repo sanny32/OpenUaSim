@@ -12,6 +12,7 @@
 #include <QUaServer>
 
 #include "addressspace.h"
+#include "scripting/scriptmanager.h"
 #include "methodscenario.h"
 #include "modelmethods.h"
 #include "project/methodstatuses.h"
@@ -233,6 +234,12 @@ quint32 execute(QUaServer &server, AddressSpace *addressSpace, const MethodInfo 
 {
     outputs.clear();
     changes.clear();
+    if (addressSpace && addressSpace->scriptManager()) {
+        error.clear();
+        const auto status = addressSpace->scriptManager()->call(method, inputs, outputs, error);
+        if (status)
+            return *status;
+    }
     error = problem(server, method);
     if (!error.isEmpty())
         return UA_STATUSCODE_BADCONFIGURATIONERROR;

@@ -1,0 +1,86 @@
+{
+    "formatVersion": 4,
+    "server": { "applicationName": "Tank Cycle" },
+    "endpoints": [
+        { "hostname": "localhost", "port": 48400, "enabled": true, "allowAnonymous": true }
+    ],
+    "nodes": [
+        {
+            "kind": "object",
+            "browseName": "Tank",
+            "nodeId": "ns=1;s=Tank",
+            "children": [
+                {
+                    "kind": "variable",
+                    "browseName": "Running",
+                    "nodeId": "ns=1;s=Tank.Running",
+                    "dataType": "Boolean",
+                    "access": "Read/Write",
+                    "initialValue": true
+                },
+                {
+                    "kind": "variable",
+                    "browseName": "LevelPercent",
+                    "nodeId": "ns=1;s=Tank.LevelPercent",
+                    "dataType": "Double",
+                    "access": "Read",
+                    "initialValue": 20,
+                    "historizing": true
+                },
+                {
+                    "kind": "variable",
+                    "browseName": "Filling",
+                    "nodeId": "ns=1;s=Tank.Filling",
+                    "dataType": "Boolean",
+                    "access": "Read/Write",
+                    "initialValue": true
+                }
+            ]
+        }
+    ],
+    "scripts": [
+        {
+            "id": "77811694-f99c-49cd-b0a2-c737ac7680c8",
+            "name": "Cycle tank level",
+            "description": "Fill at 6 percentage points per second and drain at 4. Reverse at 20% and 80%.",
+            "enabled": true,
+            "trigger": { "type": "periodic", "intervalMs": 500 },
+            "source": [
+                "if (!ua.read('ns=1;s=Tank.Running')) return;",
+                "",
+                "const level = 'ns=1;s=Tank.LevelPercent';",
+                "const direction = 'ns=1;s=Tank.Filling';",
+                "const filling = ua.read(direction);",
+                "const next = ua.read(level) + (filling ? 6 : -4) * dt;",
+                "ua.write(level, Math.max(20, Math.min(80, next)));",
+                "",
+                "if (next >= 80 || next <= 20) {",
+                "    ua.write(direction, next <= 20);",
+                "    log.info(next >= 80 ? '80% reached. Draining.' : '20% reached. Filling.');",
+                "}"
+            ]
+        },
+        {
+            "id": "0a9c53af-f500-47db-8f44-dbb10734d2cc",
+            "name": "Reverse flow",
+            "description": "Run manually to reverse the current direction.",
+            "enabled": true,
+            "trigger": { "type": "manual" },
+            "source": [
+                "const direction = 'ns=1;s=Tank.Filling';",
+                "ua.write(direction, !ua.read(direction));",
+                "log.info(ua.read(direction) ? 'Fill selected.' : 'Drain selected.');"
+            ]
+        },
+        {
+            "id": "f91c88c3-f464-4e51-8334-dd7a2938ce88",
+            "name": "Log pause and resume",
+            "description": "Report changes to the Running switch.",
+            "enabled": true,
+            "trigger": { "type": "onChange", "nodeId": "ns=1;s=Tank.Running" },
+            "source": [
+                "log.info(value ? 'Tank cycle resumed.' : 'Tank cycle paused.');"
+            ]
+        }
+    ]
+}

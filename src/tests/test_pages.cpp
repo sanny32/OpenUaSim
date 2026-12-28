@@ -225,6 +225,7 @@ private slots:
     void variableActionsScrollWithProperties_data();
     void variableActionsScrollWithProperties();
     void statusPage();
+    void scriptOverview();
     void statusPageCopiesEndpoint();
     void statusPageCopyButtonFollowsAddress_data();
     void statusPageCopyButtonFollowsAddress();
@@ -295,6 +296,7 @@ private slots:
     void sessionsPageRequestsSubscriptions();
     void sessionsPageFiltersByState();
     void logPageFilters();
+    void scriptLogEntry();
     void logPageCategoryMenu();
     void logPageSearch();
     void logPageSelectsFirstEntryWhenFilledLater();
@@ -431,6 +433,42 @@ void TestPages::statusPage()
 }
 
 ///
+/// \brief Distinguishes inactive projects, waiting handlers and timers with partial failures.
+///
+void TestPages::scriptOverview()
+{
+    StatusPage page;
+    auto *indicator = child<StatusIndicator>(page, "scriptsIndicator");
+    ServerStatus status;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("No scripts"));
+    status.scripts.total = 6;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("Server stopped"));
+    status.running = true;
+    page.setStatus(status);
+    QCOMPARE(indicator->text(), QStringLiteral("All disabled"));
+    QCOMPARE(indicator->status(), StatusKind::Inactive);
+    status.scripts.waiting = 1;
+    status.scripts.ready = 2;
+    status.scripts.completed = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Info);
+    QCOMPARE(indicator->text(), QStringLiteral("Waiting for events: 1 · Ready to run: 2 · Completed: 1"));
+    status.scripts.periodic = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Good);
+    status.scripts.failed = 1;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Error);
+    QVERIFY(indicator->text().startsWith("Failed: 1 · Active timers: 1"));
+    status.running = false;
+    page.setStatus(status);
+    QCOMPARE(indicator->status(), StatusKind::Inactive);
+    QCOMPARE(indicator->text(), QStringLiteral("Server stopped"));
+}
+
+///
 /// \brief Copies the current endpoint in full and disables copying when it is absent.
 ///
 void TestPages::statusPageCopiesEndpoint()
@@ -550,6 +588,8 @@ void TestPages::statusPageShowsBranding()
     QCoreApplication::processEvents();
     QCOMPARE(name->text(), QStringLiteral("OpenUaSim"));
     QCOMPARE(description->text(), QStringLiteral("Сервер симуляции OPC UA"));
+    QCOMPARE(child<QLabel>(page, "scriptsLabel")->text(), QStringLiteral("Скрипты"));
+    QCOMPARE(child<StatusIndicator>(page, "scriptsIndicator")->text(), QStringLiteral("Нет скриптов"));
     AppLanguage::apply(*qApp, AppLanguage::Language::English);
     QCoreApplication::processEvents();
     QCOMPARE(name->text(), QStringLiteral("OpenUaSim"));
@@ -2178,6 +2218,38 @@ void TestPages::logPageFilters()
     QCOMPARE(page.filterModel()->rowCount(), total);
 }
 
+///
+/// \brief Script attribution survives filtering and names containing brackets.
+///
+void TestPages::scriptLogEntry()
+{
+    LogEntry entry;
+    entry.category = LogEntry::Category::Script;
+    entry.level = LogEntry::Level::Warning;
+    entry.source = "Tank [1]";
+    entry.message = "High level";
+    LogModel model;
+    model.setItems({ entry });
+    LogPage page;
+    page.setLogModel(&model);
+    const auto category = model.index(0, LogModel::ColCategory);
+    QCOMPARE(category.data().toString(), QStringLiteral("Script"));
+    QVERIFY(!category.data(ItemRoles::IconName).isValid());
+    const auto message = model.index(0, LogModel::ColMessage);
+    QCOMPARE(message.data().toString(), QStringLiteral("[Tank [1]] High level"));
+    QCOMPARE(message.data(ItemRoles::BoldPrefixLength).toInt(), 10);
+    QCOMPARE(model.index(0, LogModel::ColLevel).data().toString(), QStringLiteral("WARNING"));
+    child<QAction>(page, "serverAction")->setChecked(false);
+    child<QLineEdit>(page, "searchEdit")->setText("tank");
+    QCOMPARE(page.filterModel()->rowCount(), 1);
+    auto *action = child<QAction>(page, "scriptAction");
+    QVERIFY(action->icon().isNull());
+    action->setChecked(false);
+    QCOMPARE(page.filterModel()->rowCount(), 0);
+    action->setChecked(true);
+    QCOMPARE(page.filterModel()->rowCount(), 1);
+}
+
 void TestPages::logPageCategoryMenu()
 {
     LogPage page;
@@ -2186,7 +2258,8 @@ void TestPages::logPageCategoryMenu()
     QCOMPARE(menu->actions(), QList<QAction *>({ child<QAction>(page, "serverAction"),
                                                  child<QAction>(page, "securityAction"),
                                                  child<QAction>(page, "sessionsAction"),
-                                                 child<QAction>(page, "dataChangesAction") }));
+                                                 child<QAction>(page, "dataChangesAction"),
+                                                 child<QAction>(page, "scriptAction") }));
     for (const QAction *action : menu->actions())
         QVERIFY(action->isCheckable() && action->isChecked());
 }

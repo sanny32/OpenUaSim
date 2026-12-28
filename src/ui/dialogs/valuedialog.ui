@@ -5,39 +5,47 @@
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>640</width><height>480</height></rect>
   </property>
-  <layout class="QVBoxLayout" name="mainLayout">
+  <layout class="QVBoxLayout" name="outerLayout">
    <item>
-    <widget class="QPlainTextEdit" name="valueEdit">
-     <property name="readOnly"><bool>true</bool></property>
-     <property name="tabChangesFocus"><bool>true</bool></property>
-     <property name="wordWrapMode"><enum>QTextOption::WrapAtWordBoundaryOrAnywhere</enum></property>
+    <widget class="QWidget" name="contentArea" native="true">
+     <layout class="QVBoxLayout" name="mainLayout">
+      <item>
+       <widget class="QPlainTextEdit" name="valueEdit">
+        <property name="readOnly"><bool>true</bool></property>
+        <property name="tabChangesFocus"><bool>true</bool></property>
+        <property name="wordWrapMode"><enum>QTextOption::WrapAtWordBoundaryOrAnywhere</enum></property>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="buttonsLayout">
-     <item>
-      <spacer name="buttonsSpacer">
-       <property name="orientation"><enum>Qt::Horizontal</enum></property>
-       <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
-      </spacer>
-     </item>
-     <item>
-      <widget class="QPushButton" name="copyButton">
-       <property name="text"><string>Copy</string></property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QDialogButtonBox" name="buttonBox">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <property name="standardButtons"><set>QDialogButtonBox::Close</set></property>
-      </widget>
-     </item>
-    </layout>
+    <widget class="QWidget" name="footer" native="true">
+     <layout class="QHBoxLayout" name="buttonsLayout">
+      <item>
+       <spacer name="buttonsSpacer">
+        <property name="orientation"><enum>Qt::Horizontal</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QPushButton" name="copyButton">
+        <property name="text"><string>Copy</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QDialogButtonBox" name="buttonBox">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="standardButtons"><set>QDialogButtonBox::Close</set></property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
    </item>
   </layout>
  </widget>

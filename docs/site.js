@@ -10,8 +10,18 @@
       "nav.features": "Features",
       "nav.download": "Download",
       "nav.docs": "Documentation",
+      "docs.method-scenarios": "Method Scenarios",
+      "docs.method-scenarios.desc": "Create a method that opens or closes a valve and returns its new state to the client.",
+      "docs.signal-simulation": "Signal Simulation",
+      "docs.signal-simulation.desc": "Set the range and timing of a simulated motor speed and try other waveforms.",
+      "docs.getting-started": "Getting Started",
+      "docs.getting-started.desc": "Start the sample server, connect an OPC UA client and watch the motor speed change.",
+      "docs.scripts": "Use JavaScript to read and update OPC UA variables. Run a script by hand, on a timer, or when a value changes or a client calls a method.",
+      "docs.guide": "Scripting with JavaScript",
+      "docs.api": "JavaScript API Reference",
+      "docs.api.desc": "Look up OpenUaSim functions, event parameters, method responses and execution limits.",
       "hero.title": "Open source OPC\u00A0UA <span class=\"grad\">simulation\u00A0server</span>",
-      "hero.lead": "Build custom address spaces, simulate signals, configure callable methods, alarms and history — all in a fast desktop UI.",
+      "hero.lead": "Build custom address spaces, simulate signals, automate tasks with JavaScript, and configure methods, alarms and history.",
       "hero.download": "Download",
       "hero.github": "GitHub Repository",
       "theme.dark": "Dark",
@@ -63,8 +73,18 @@
       "nav.features": "Возможности",
       "nav.download": "Скачать",
       "nav.docs": "Документация",
+      "docs.method-scenarios": "Сценарии методов",
+      "docs.method-scenarios.desc": "Создайте метод, который открывает или закрывает клапан и возвращает клиенту его новое состояние.",
+      "docs.signal-simulation": "Симуляция сигналов",
+      "docs.signal-simulation.desc": "Настройте диапазон и период изменения скорости двигателя, попробуйте другие формы сигнала.",
+      "docs.getting-started": "Начало работы",
+      "docs.getting-started.desc": "Запустите сервер с примером проекта, подключите клиент OPC UA и проследите за изменением скорости двигателя.",
+      "docs.scripts": "Скрипты на JavaScript могут читать и менять значения переменных OPC UA. Запускайте их вручную, по таймеру, при изменении значения или вызове метода.",
+      "docs.guide": "Как писать скрипты на JavaScript",
+      "docs.api": "Справочник по JavaScript API",
+      "docs.api.desc": "Функции и объекты OpenUaSim, параметры событий, ответы методов и ограничения выполнения скриптов.",
       "hero.title": "Открытый симулятор <span class=\"grad\">OPC\u00A0UA сервера</span>",
-      "hero.lead": "Создавайте адресные пространства, имитируйте сигналы, настраивайте вызываемые методы, тревоги и историю — в удобном десктопном приложении.",
+      "hero.lead": "Создавайте адресные пространства, имитируйте сигналы, пишите скрипты на JavaScript, настраивайте методы, тревоги и историю.",
       "hero.download": "Скачать",
       "hero.github": "Репозиторий GitHub",
       "theme.dark": "Тёмная",
@@ -247,6 +267,9 @@
     function setTheme(theme) {
       var dark = theme === "dark";
       shot.src = dark ? "assets/app-dark.png" : "assets/app-light.png";
+      shot.alt = dark
+        ? "OpenUaSim Objects tab with motor speed, simulation properties and event log"
+        : "OpenUaSim Overview tab with server status, script activity and event log";
       setButtonsState(darkButtons, dark);
       setButtonsState(lightButtons, !dark);
     }

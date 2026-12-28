@@ -73,7 +73,7 @@ public:
     ///
     /// \brief Returns the display text of a category.
     /// \param category Category to describe.
-    /// \return "Server", "Session", "Security" or "Data Changes".
+    /// \return Localized category name.
     ///
     static QString categoryText(LogEntry::Category category);
 };

@@ -22,6 +22,7 @@ MethodSourceDialog::MethodSourceDialog(const MethodValueSource &source, const Me
     : AppBaseDialog(parent), ui(new Ui::MethodSourceDialog), _namespaces(method.namespaces)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     for (const ArgumentInfo &input : method.inputs)
         ui->inputCombo->addItem(input.name);
     ui->inputCombo->setCurrentIndex(source.inputIndex);

@@ -16,7 +16,7 @@
 namespace ProjectFile {
 
 /// \brief Version written to new files; files of a newer version are refused.
-constexpr int kFormatVersion = 3;
+constexpr int kFormatVersion = 4;
 
 ///
 /// \brief Outcome of reading a project.

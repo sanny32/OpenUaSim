@@ -980,6 +980,10 @@
 <context>
     <name>LogModel</name>
     <message>
+        <source>Script</source>
+        <translation>Скрипт</translation>
+    </message>
+    <message>
         <source>Time</source>
         <translation>Время</translation>
     </message>
@@ -1014,6 +1018,10 @@
 </context>
 <context>
     <name>LogPage</name>
+    <message>
+        <source>Script</source>
+        <translation>Скрипт</translation>
+    </message>
     <message>
         <source>Info</source>
         <translation>Информация</translation>
@@ -1117,6 +1125,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Run Script</source>
+        <translation>Запуск скрипта</translation>
+    </message>
+    <message>
+        <source>Manage Scripts...</source>
+        <translation>Управление скриптами...</translation>
+    </message>
+    <message>
+        <source>Run %1 (F6)</source>
+        <translation>Запустить %1 (F6)</translation>
+    </message>
+    <message>
+        <source>Choose a script to run (F6)</source>
+        <translation>Выбрать скрипт для запуска (F6)</translation>
+    </message>
+    <message>
         <source>Start Server</source>
         <translation>Запустить сервер</translation>
     </message>
@@ -1175,6 +1199,10 @@
     <message>
         <source>&amp;File</source>
         <translation>&amp;Файл</translation>
+    </message>
+    <message>
+        <source>&amp;Recent</source>
+        <translation>&amp;Недавние проекты</translation>
     </message>
     <message>
         <source>&amp;Server</source>
@@ -2284,6 +2312,10 @@
         <source>Cannot open &apos;%1&apos;: %2</source>
         <translation>Не удалось открыть «%1»: %2</translation>
     </message>
+    <message>
+        <source>Invalid script at index %1</source>
+        <translation>Некорректный скрипт с индексом %1</translation>
+    </message>
 </context>
 <context>
     <name>ProjectModels</name>
@@ -2480,6 +2512,10 @@
     <message>
         <source>Model method response skipped: %1</source>
         <translation>Ответ метода модели пропущен: %1</translation>
+    </message>
+    <message>
+        <source>Start the server first.</source>
+        <translation>Сначала запустите сервер.</translation>
     </message>
 </context>
 <context>
@@ -2857,6 +2893,42 @@
 </context>
 <context>
     <name>StatusPage</name>
+    <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>No scripts</source>
+        <translation>Нет скриптов</translation>
+    </message>
+    <message>
+        <source>Server stopped</source>
+        <translation>Сервер остановлен</translation>
+    </message>
+    <message>
+        <source>All disabled</source>
+        <translation>Все отключены</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>С ошибкой: %1</translation>
+    </message>
+    <message>
+        <source>Active timers: %1</source>
+        <translation>Активные таймеры: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for events: %1</source>
+        <translation>Ожидают события: %1</translation>
+    </message>
+    <message>
+        <source>Ready to run: %1</source>
+        <translation>Готовы к запуску: %1</translation>
+    </message>
+    <message>
+        <source>Completed: %1</source>
+        <translation>Выполнено: %1</translation>
+    </message>
     <message>
         <source>Copy endpoint address</source>
         <translation>Копировать адрес конечной точки</translation>
@@ -3636,6 +3708,251 @@
     <message>
         <source>Not available</source>
         <translation>Нет данных</translation>
+    </message>
+</context>
+<context>
+    <name>ScriptManager</name>
+    <message>
+        <source>Completed.</source>
+        <translation>Выполнено.</translation>
+    </message>
+    <message>
+        <source>No enabled manual script with this ID.</source>
+        <translation>Нет включённого ручного скрипта с таким идентификатором.</translation>
+    </message>
+    <message>
+        <source>Invalid value or target %1</source>
+        <translation>Некорректное значение или целевой узел %1</translation>
+    </message>
+    <message>
+        <source>Multiple scripts handle this method.</source>
+        <translation>Для метода назначено несколько скриптов.</translation>
+    </message>
+    <message>
+        <source>Unknown method status.</source>
+        <translation>Неизвестный статус метода.</translation>
+    </message>
+    <message>
+        <source>Script output count does not match the method signature.</source>
+        <translation>Число выходных значений не соответствует сигнатуре метода.</translation>
+    </message>
+    <message>
+        <source>Invalid scalar output for %1</source>
+        <translation>Некорректное скалярное значение для %1</translation>
+    </message>
+</context>
+<context>
+    <name>ScriptNodeDialog</name>
+    <message>
+        <source>Search by name or NodeId</source>
+        <translation>Поиск по имени или NodeId</translation>
+    </message>
+</context>
+<context>
+    <name>ScriptsDialog</name>
+    <message>
+        <source>Stopped on error</source>
+        <translation>Остановлен из-за ошибки</translation>
+    </message>
+    <message>
+        <source>Last run failed</source>
+        <translation>Ошибка последнего запуска</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>Выполняется</translation>
+    </message>
+    <message>
+        <source>Timer active</source>
+        <translation>Таймер активен</translation>
+    </message>
+    <message>
+        <source>Ready to run</source>
+        <translation>Готов к запуску</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Выполнен</translation>
+    </message>
+    <message>
+        <source>Waiting for server start</source>
+        <translation>Ожидает запуска сервера</translation>
+    </message>
+    <message>
+        <source>Waiting for server stop</source>
+        <translation>Ожидает остановки сервера</translation>
+    </message>
+    <message>
+        <source>Waiting for method call</source>
+        <translation>Ожидает вызова метода</translation>
+    </message>
+    <message>
+        <source>Waiting for event</source>
+        <translation>Ожидает события</translation>
+    </message>
+    <message>
+        <source> · Runs: %1 · Last start: %2</source>
+        <translation> · Запусков: %1 · Последний запуск: %2</translation>
+    </message>
+    <message>
+        <source>Not applied</source>
+        <translation>Не применён</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Отключён</translation>
+    </message>
+    <message>
+        <source>Server stopped</source>
+        <translation>Сервер остановлен</translation>
+    </message>
+    <message>
+        <source>Search methods by name or NodeId</source>
+        <translation>Поиск метода по имени или NodeId</translation>
+    </message>
+    <message>
+        <source>Select an available method or enter its NodeId.</source>
+        <translation>Выберите доступный метод или введите его NodeId.</translation>
+    </message>
+    <message>
+        <source>Browse address space</source>
+        <translation>Обзор адресного пространства</translation>
+    </message>
+    <message>
+        <source>Select variable</source>
+        <translation>Выбор переменной</translation>
+    </message>
+    <message>
+        <source>Select method</source>
+        <translation>Выбор метода</translation>
+    </message>
+    <message>
+        <source>Search by name or NodeId</source>
+        <translation>Поиск по имени или NodeId</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Import JS...</source>
+        <translation>Импорт JS...</translation>
+    </message>
+    <message>
+        <source>Export JS...</source>
+        <translation>Экспорт JS...</translation>
+    </message>
+    <message>
+        <source>Script name</source>
+        <translation>Имя скрипта</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Включён</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Enter a JavaScript function body</source>
+        <translation>Введите тело функции JavaScript</translation>
+    </message>
+    <message>
+        <source>Insert read</source>
+        <translation>Вставить чтение</translation>
+    </message>
+    <message>
+        <source>Check syntax</source>
+        <translation>Проверить синтаксис</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Запустить</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>Periodic</source>
+        <translation>Периодически</translation>
+    </message>
+    <message>
+        <source>Server start</source>
+        <translation>Запуск сервера</translation>
+    </message>
+    <message>
+        <source>Server stop</source>
+        <translation>Остановка сервера</translation>
+    </message>
+    <message>
+        <source>Client write</source>
+        <translation>Запись клиента</translation>
+    </message>
+    <message>
+        <source>Value change</source>
+        <translation>Изменение значения</translation>
+    </message>
+    <message>
+        <source>Method call</source>
+        <translation>Вызов метода</translation>
+    </message>
+    <message>
+        <source>Script %1</source>
+        <translation>Скрипт %1</translation>
+    </message>
+    <message>
+        <source>%1 copy</source>
+        <translation>%1 (копия)</translation>
+    </message>
+    <message>
+        <source>Import script</source>
+        <translation>Импорт скрипта</translation>
+    </message>
+    <message>
+        <source>Cannot read UTF-8 source.</source>
+        <translation>Не удалось прочитать код в UTF-8.</translation>
+    </message>
+    <message>
+        <source>Export script</source>
+        <translation>Экспорт скрипта</translation>
+    </message>
+    <message>
+        <source>Syntax OK</source>
+        <translation>Синтаксис верный</translation>
+    </message>
+    <message>
+        <source>Click Apply before running.</source>
+        <translation>Перед запуском нажмите «Применить».</translation>
+    </message>
+    <message>
+        <source>Completed. See the event log.</source>
+        <translation>Готово. См. журнал событий.</translation>
+    </message>
+    <message>
+        <source>Specify a name and a target for node events.</source>
+        <translation>Укажите имя и целевой узел для событий узла.</translation>
+    </message>
+    <message>
+        <source>Applied</source>
+        <translation>Изменения применены</translation>
     </message>
 </context>
 </TS>

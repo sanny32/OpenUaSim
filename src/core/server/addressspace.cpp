@@ -10,6 +10,7 @@
 #include "methodscenario.h"
 #include "methodnodes.h"
 #include "modelmethods.h"
+#include "modelvariables.h"
 
 #include <QUaExclusiveLevelAlarm>
 #include <QUaOffNormalAlarm>
@@ -254,6 +255,7 @@ void AddressSpace::clear()
         delete root.data();
     _roots.clear();
     _variables.clear();
+    _scriptImports.clear();
     _observedVariables.clear();
     _shapes.clear();
     _qualities.clear();
@@ -340,6 +342,12 @@ VariableInfo::Quality AddressSpace::qualityOf(const QUaBaseVariable &variable)
 ///
 bool AddressSpace::setValue(const QString &nodeId, const QVariant &value)
 {
+    if (auto *imported = _scriptImports.value(nodeId).data()) {
+        if (!imported->writeAccess())
+            return false;
+        imported->setValue(ValueCast::convert(value, _shapes.value(nodeId).dataType));
+        return true;
+    }
     QUaBaseDataVariable *variable = _variables.value(nodeId);
     if (!variable)
         return false;
@@ -869,10 +877,11 @@ void AddressSpace::registerVariable(QUaBaseDataVariable *variable, const NodeDef
         problems.append(QStringLiteral("%1: %2").arg(path, problem));
     // Historizing first, so the history starts with the initial value.
     applyHistorizing(variable, node.historizing);
-    const VariableShape shape { node.dataType, node.arrayLength, node.quality };
+    const VariableShape shape { node.dataType, node.arrayLength, node.quality, node.browseName };
     setTypedValue(variable, node.initialValue.isValid() ? node.initialValue : variable->value(), shape);
     applyAccess(variable, node.access);
     applyIcon(node.nodeId, *variable, node.icon);
+    _scriptImports.remove(node.nodeId);
     _variables.insert(node.nodeId, variable);
     _shapes.insert(node.nodeId, shape);
     observeVariable(variable, node.nodeId);
@@ -890,6 +899,14 @@ void AddressSpace::observeVariable(QUaBaseDataVariable *variable, const QString 
     _observedVariables.append(variable);
     _variableIds.insert(variable, nodeId);
     _qualities.insert(nodeId, qualityOf(*variable));
+    if (variable->nodeId().namespaceIndex() >= ModelVariables::kFirstModelNamespace
+        && !hasVariable(nodeId) && variable->valueRank() == UA_VALUERANK_SCALAR && variable->readAccess()) {
+        const auto type = ModelVariables::valueDataType(*_server, *variable);
+        if (ValueCast::isSupported(type)) {
+            _scriptImports.insert(nodeId, variable);
+            _shapes.insert(nodeId, { type, 0, _qualities.value(nodeId), variable->browseName().name() });
+        }
+    }
     connect(variable, &QUaBaseVariable::valueChanged, this, &AddressSpace::handleValueChanged);
 }
 
@@ -909,6 +926,94 @@ void AddressSpace::handleValueChanged(const QVariant &value, const bool &network
         _qualities.insert(nodeId, currentQuality);
         emit qualityChanged(nodeId, currentQuality);
     }
+    emit variableWritten(nodeId, value, networkChange);
     if (networkChange)
         emit valueWrittenByClient(nodeId, value);
+}
+
+///
+/// \brief Includes model scalars without taking ownership of their simulation settings.
+///
+QUaBaseDataVariable *AddressSpace::scriptVariable(const QString &nodeId) const
+{
+    if (auto *managed = _variables.value(nodeId).data())
+        return managed;
+    return _scriptImports.value(nodeId);
+}
+
+///
+/// \brief Lists portable scalar targets without sampling live values.
+///
+ScriptNodes AddressSpace::scriptVariables() const
+{
+    ScriptNodes nodes;
+    nodes.reserve(_shapes.size());
+    const auto namespaces = _server->namespaces();
+    for (auto it = _shapes.cbegin(); it != _shapes.cend(); ++it) {
+        if (it->arrayLength || !scriptVariable(it.key()))
+            continue;
+        const auto &id = it.key();
+        const auto reference = id.startsWith(QLatin1String("ns=1;")) ? id : MethodScenario::nodeReference(id, namespaces);
+        if (!reference.isEmpty())
+            nodes.insert(id, { it->browseName, reference });
+    }
+    return nodes;
+}
+
+///
+/// \brief Returns live scalar values keyed by portable script references.
+///
+QVariantMap AddressSpace::scriptValues() const
+{
+    QVariantMap values;
+    const auto namespaces = _server->namespaces();
+    for (auto it = _shapes.cbegin(); it != _shapes.cend(); ++it) {
+        const auto *variable = scriptVariable(it.key());
+        if (it->arrayLength || !variable)
+            continue;
+        const auto reference = MethodScenario::nodeReference(it.key(), namespaces);
+        QVariant current = variable->value();
+        if (it->dataType == "Int64" || it->dataType == "UInt64")
+            current = current.toString();
+        if (it->dataType == "DateTime")
+            current = current.toDateTime().toString(Qt::ISODateWithMs);
+        values.insert(reference, current);
+    }
+    return values;
+}
+
+///
+/// \brief Resolves imported script bindings after namespace registration.
+///
+QString AddressSpace::scriptTarget(const QString &reference) const
+{
+    return reference.startsWith("nsu=") ? PortableNodeId::toServer(reference, _server->namespaces()) : reference;
+}
+
+///
+/// \brief Checks a script assignment before any writes are published.
+///
+QVariant AddressSpace::scriptValue(const QString &nodeId, const QVariant &input) const
+{
+    const auto *variable = scriptVariable(nodeId);
+    if (!variable || _shapes.value(nodeId).arrayLength
+        || (_scriptImports.contains(nodeId) && !variable->writeAccess()))
+        return {};
+    return ValueCast::fromText(input.toString(), _shapes.value(nodeId).dataType);
+}
+
+///
+/// \brief Registers the optional method script dispatcher.
+///
+void AddressSpace::setScriptManager(ScriptManager *manager)
+{
+    _scripts = manager;
+}
+
+///
+/// \brief Returns the dispatcher for project and imported methods.
+///
+ScriptManager *AddressSpace::scriptManager() const
+{
+    return _scripts;
 }

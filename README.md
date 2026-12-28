@@ -46,23 +46,31 @@ Simulation sources produce scalar values.
 
 ### Method scenarios
 
-Create a **Method** with the **Scenario** action under a folder or object, then
-select it to add input and output arguments. Enter a built-in data type such as
-`Double` or `UInt32[]` for an array. Imported methods keep the signature defined
-by their model and offer the same source and action editors.
+Use a scenario to define what happens when a client calls an OPC UA method.
+A scenario can update variables and return values to the client.
 
-For each output, double-click its **Source** cell and choose a constant, an input
-argument, a variable or a simulation. Constants use semicolons between array
-elements; an empty constant uses the type's default value. Input and variable
-sources must match the target's underlying data type and scalar or array shape.
+### JavaScript
 
-Use **Add SET** to assign a variable when the method is called. Enter its NodeId,
-double-click its **Source** cell, and use **Up**, **Down** or **Enabled** to control execution.
-Enabled assignments run in order, then output values are sampled. For example,
-a method can copy its first input into a setpoint variable and return that
-variable's updated value. A configured Bad response status performs no assignments.
-An unavailable source or target returns `BadConfigurationError`; already completed
-assignments are retained if a later runtime error occurs.
+Open **Server → Manage Scripts** to create scripts that read and update server variables.
+Scripts can run manually, on a schedule or in response to server events.
+
+This example toggles the tank inlet valve in the sample project.
+
+```js
+const valve = "ns=1;s=Tank_01.InletValve";
+ua.write(valve, !ua.read(valve));
+log.info("Inlet open = " + ua.read(valve));
+```
+
+Scripts are saved with the project. Enabled scripts run according to their
+triggers while the server is running.
+
+Open [tank-cycle.ouasim](examples/tank-cycle.ouasim) and start the server.
+Watch `Tank.LevelPercent` rise to 80% and fall to 20%. Set `Tank.Running` to
+`false` to pause or `true` to resume. Each change appears in the log.
+To switch direction mid-cycle, choose **Server → Run Script**, click **Run Script** on the toolbar or press **F6**.
+With several enabled manual scripts, use the arrow to choose one. The button
+and **F6** repeat your last choice. Check **Event Log** for the result.
 
 ## Quick start
 
@@ -143,7 +151,7 @@ Options:
 | `OUASIM_BUILD_TESTS`     | `OFF`    | Build the Qt Test suites (needs Qt Test).   |
 | `OUASIM_WITH_ENCRYPTION` | `ON`     | Build QUaServer with OpenSSL 3 encryption.  |
 | `OUASIM_DEPLOY_RUNTIME`  | `ON`     | Deploy Qt/OpenSSL on Windows/macOS install. |
-| `OUASIM_QUASERVER_TAG`   | `master` | QUaServer git tag or commit to fetch.       |
+| `OUASIM_QUASERVER_TAG`   | `v2.0.1` | QUaServer git tag or commit to fetch.       |
 
 ## Feedback
 

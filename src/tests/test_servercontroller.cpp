@@ -28,7 +28,7 @@ ProjectConfig project()
 bool logContains(const QList<LogEntry> &log, LogEntry::Category category, const QString &text)
 {
     for (const LogEntry &entry : log) {
-        if (entry.category == category && entry.message.contains(text))
+        if (entry.category == category && entry.displayMessage().contains(text))
             return true;
     }
     return false;
@@ -41,6 +41,157 @@ class TestServerController : public QObject
     Q_OBJECT
 
 private slots:
+    void scriptSession()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition script;
+        script.name = "Valve";
+        script.enabled = true;
+        script.trigger = ScriptDefinition::OnStart;
+        script.source = "ua.write('ns=1;s=Tank_01.InletValve', true)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnStop;
+        script.source = "ua.write('ns=1;s=Tank_01.InletValve', false)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::Manual;
+        script.source = "log.info('manual')";
+        config.scripts.append(script);
+        controller.setProject(config);
+        const QString valve = "ns=1;s=Tank_01.InletValve";
+        QVERIFY(!controller.runScript(script.id).isEmpty());
+        QVERIFY(controller.start());
+        QVERIFY(controller.addressSpace().value(valve).toBool());
+        auto *manager = controller.addressSpace().scriptManager();
+        QCOMPARE(manager->statuses().value(config.scripts.first().id).runs, 1u);
+        QCOMPARE(manager->statuses().value(script.id).runs, 0u);
+        const auto initial = controller.status().scripts;
+        QCOMPARE(initial.total, 3);
+        QCOMPARE(initial.completed, 1);
+        QCOMPARE(initial.ready, 1);
+        QCOMPARE(initial.waiting, 1);
+        QVERIFY(controller.runScript(script.id).isEmpty());
+        QCOMPARE(manager->statuses().value(script.id).runs, 1u);
+        QCOMPARE(controller.status().scripts.completed, 2);
+        QCOMPARE(controller.status().scripts.ready, 0);
+        QVERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Valve] manual"));
+        QVERIFY(controller.restart());
+        QVERIFY(controller.addressSpace().value(valve).toBool());
+        controller.stop();
+        QVERIFY(manager->statuses().isEmpty());
+        QCOMPARE(controller.status().scripts.total, 3);
+        QCOMPARE(controller.status().scripts.completed, 0);
+        QVERIFY(!controller.addressSpace().value(valve).toBool());
+        QVERIFY(!controller.runScript(script.id).isEmpty());
+    }
+
+    ///
+    /// \brief Replacing project scripts on a running server must not replay startup handlers.
+    ///
+    void replaceActiveScripts()
+    {
+        ServerController controller;
+        auto config = project();
+        controller.setProject(config);
+        QVERIFY(controller.start());
+        ScriptDefinition manual;
+        manual.enabled = true;
+        manual.name = "Manual";
+        manual.source = "log.info('active')";
+        ScriptDefinition startup;
+        startup.enabled = true;
+        startup.name = "Startup";
+        startup.trigger = ScriptDefinition::OnStart;
+        startup.source = "log.info('started')";
+        config.scripts = { manual, startup };
+        controller.setProject(config);
+        QVERIFY(controller.runScript(manual.id).isEmpty());
+        manual.enabled = false;
+        controller.setScripts({ manual, startup });
+        QVERIFY(!controller.runScript(manual.id).isEmpty());
+        QVERIFY(!logContains(controller.log(), LogEntry::Category::Script, "[Startup] started"));
+        controller.setScripts(config.scripts);
+        QVERIFY(controller.runScript(manual.id).isEmpty());
+        controller.setProject(project());
+        QVERIFY(!controller.runScript(manual.id).isEmpty());
+    }
+
+    void periodicAndWriteScripts()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition script;
+        script.name = "Timer";
+        script.enabled = true;
+        script.trigger = ScriptDefinition::Periodic;
+        script.intervalMs = 20;
+        script.source = "if (state.get('ready')) log.info('tick'); state.set('ready', true)";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnWrite;
+        script.nodeId = "ns=1;s=Tank_01.InletValve";
+        script.source = "if (value && !oldValue) log.info('client')";
+        config.scripts.append(script);
+        script.id = QUuid::createUuid();
+        script.trigger = ScriptDefinition::OnChange;
+        script.source = "log.info('changed'); ua.write(nodeId, !value)";
+        config.scripts.append(script);
+        controller.setProject(config);
+        QVERIFY(controller.start());
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] tick"));
+        UaTestClient client;
+        QCOMPARE(client.connect(controller.server().endpointUrl()), UA_STATUSCODE_GOOD);
+        QSignalSpy updates(&controller, &ServerController::valuesChanged);
+        QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] client"));
+        QTRY_VERIFY(logContains(controller.log(), LogEntry::Category::Script, "[Timer] changed"));
+        QVERIFY(!controller.addressSpace().value(script.nodeId).toBool());
+        QVariant lastPublished;
+        for (const auto &event : updates) {
+            const auto values = event.first().value<Values>();
+            if (values.contains(script.nodeId))
+                lastPublished = values.value(script.nodeId);
+        }
+        QCOMPARE(lastPublished, controller.addressSpace().value(script.nodeId));
+        controller.setScripts({});
+        QCOMPARE(client.writeValue(script.nodeId, true), UA_STATUSCODE_GOOD);
+        QVERIFY(controller.addressSpace().value(script.nodeId).toBool());
+    }
+
+    ///
+    /// \brief A failed timer stops contributing to the active count while other timers keep running.
+    ///
+    void scriptOverview()
+    {
+        ServerController controller;
+        auto config = project();
+        ScriptDefinition timer;
+        timer.name = "Active";
+        timer.trigger = ScriptDefinition::Periodic;
+        timer.enabled = true;
+        timer.intervalMs = 1000;
+        timer.source = "return 1;";
+        ScriptDefinition failing = timer;
+        failing.id = QUuid::createUuid();
+        failing.name = "Failing";
+        failing.source = "throw new Error('test')";
+        failing.intervalMs = 20;
+        config.scripts = { timer, failing };
+        controller.setProject(config);
+        QVERIFY(controller.start());
+        QTRY_COMPARE(controller.status().scripts.failed, 1);
+        QCOMPARE(controller.status().scripts.periodic, 1);
+        QCOMPARE(controller.snapshot().status.scripts.failed, 1);
+        controller.setScripts({ timer });
+        QCOMPARE(controller.status().scripts.failed, 0);
+        QCOMPARE(controller.status().scripts.periodic, 1);
+        controller.setScripts({});
+        QCOMPARE(controller.status().scripts.total, 0);
+        QCOMPARE(controller.status().scripts.periodic, 0);
+    }
+
     void setProjectBuildsNodes();
     void setProjectAssignsMissingIds();
     void setProjectLogsSkippedNodes();

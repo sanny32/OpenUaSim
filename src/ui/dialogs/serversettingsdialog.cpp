@@ -22,6 +22,7 @@ ServerSettingsDialog::ServerSettingsDialog(const ServerSettings &settings, QWidg
     , ui(new Ui::ServerSettingsDialog)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     ui->maxSessionsSpin->setMaximum(kMaxSessionLimit);
     ui->historyMaxValuesSpin->setMaximum(kMaxHistoryValues);
     ui->historyMaxAgeSpin->setMaximum(kMaxHistoryAgeMinutes);

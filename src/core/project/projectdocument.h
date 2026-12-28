@@ -10,6 +10,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 class ServerController;
 struct ProjectConfig;
@@ -47,6 +48,11 @@ public:
     /// \return True when the last file was opened.
     ///
     bool openLast();
+
+    ///
+    /// \brief Returns absolute project paths in most recently used order.
+    ///
+    static QStringList recentFiles();
 
     ///
     /// \brief Writes the served project to the document's file.

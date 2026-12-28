@@ -31,6 +31,7 @@ OpcUaInfoDialog::OpcUaInfoDialog(QWidget *parent)
     , ui(new Ui::OpcUaInfoDialog)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
 
     setupLogo();
     setupContent();

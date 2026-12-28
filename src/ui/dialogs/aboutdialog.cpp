@@ -25,11 +25,11 @@ AboutDialog::AboutDialog(QWidget *parent)
     : AppBaseDialog(parent), ui(new Ui::AboutDialog)
 {
     ui->setupUi(this);
+    setupButtonBar(ui->contentArea, ui->footer);
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
     const QIcon logo(QStringLiteral(":/branding/logo.svg"));
     setWindowIcon(logo);
     ui->logoLabel->setPixmap(logo.pixmap(QSize(76, 76), devicePixelRatioF()));
-    ui->contentArea->setBackgroundRole(QPalette::Base);
     QFont titleFont = font();
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.9);
     titleFont.setWeight(QFont::Bold);
