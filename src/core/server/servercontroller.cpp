@@ -1141,6 +1141,7 @@ void ServerController::setScripts(const QList<ScriptDefinition> &scripts)
     _project.scripts = scripts;
     if (isRunning())
         _scripts.activate(_project.scripts, false);
+    emit scriptsChanged();
     emit projectEdited();
 }
 

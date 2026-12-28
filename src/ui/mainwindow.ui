@@ -37,7 +37,7 @@
      <number>4</number>
     </property>
     <item>
-     <layout class="QHBoxLayout" name="toolbarLayout" stretch="0,0,0,0,0,0,1,0,3,0,0">
+     <layout class="QHBoxLayout" name="toolbarLayout" stretch="0,0,0,0,0,0,0,1,0,24,0,0">
       <property name="spacing">
        <number>8</number>
       </property>
@@ -73,6 +73,31 @@
         </property>
         <property name="text">
          <string>Stop Server</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QToolButton" name="runScriptButton">
+        <property name="enabled">
+         <bool>false</bool>
+        </property>
+        <property name="toolbar" stdset="0">
+         <bool>true</bool>
+        </property>
+        <property name="text">
+         <string>Run Script</string>
+        </property>
+        <property name="iconSize">
+         <size>
+          <width>18</width>
+          <height>18</height>
+         </size>
+        </property>
+        <property name="popupMode">
+         <enum>QToolButton::MenuButtonPopup</enum>
+        </property>
+        <property name="toolButtonStyle">
+         <enum>Qt::ToolButtonTextBesideIcon</enum>
         </property>
        </widget>
       </item>
@@ -187,7 +212,7 @@
           </property>
           <property name="minimumSize">
            <size>
-            <width>200</width>
+            <width>100</width>
             <height>0</height>
            </size>
           </property>
@@ -592,6 +617,11 @@
    </property>
    <property name="shortcut">
     <string>Del</string>
+   </property>
+  </action>
+  <action name="actionManageScripts">
+   <property name="text">
+    <string>Manage Scripts...</string>
    </property>
   </action>
   <action name="actionScripts">

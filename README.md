@@ -68,7 +68,9 @@ triggers while the server is running.
 Open [tank-cycle.ouasim](examples/tank-cycle.ouasim) and start the server.
 Watch `Tank.LevelPercent` rise to 80% and fall to 20%. Set `Tank.Running` to
 `false` to pause or `true` to resume. Each change appears in the log.
-To switch direction mid-cycle, run **Reverse flow** under **Server → Scripts**.
+To switch direction mid-cycle, click **Run Script** or press **F6**.
+With several enabled manual scripts, use the arrow to choose one. The button
+and **F6** repeat your last choice. Check **Event Log** for the result.
 
 ## Quick start
 

@@ -332,6 +332,11 @@ signals:
     void projectChanged();
 
     ///
+    /// \brief Announces changes to the available script bindings.
+    ///
+    void scriptsChanged();
+
+    ///
     /// \brief Announces that a node or endpoint edit changed the project.
     ///
     void projectEdited();

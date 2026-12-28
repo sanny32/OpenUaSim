@@ -828,6 +828,7 @@ private slots:
     void viewMenuSwitchesPages();
     void eventLogActionTogglesPanel();
     void toolbarButtonsTriggerMenuActions();
+    void runScriptButton();
     void serverActionsFollowRunningState();
     void controllerDrivesWindow();
     void startFailureShowsMessage();
@@ -1207,6 +1208,80 @@ void TestMainWindow::eventLogActionTogglesPanel()
     tabs->setCurrentWidget(child<QWidget>(window, "logPage"));
     QVERIFY(!eventLog->isVisible());
     QVERIFY(!action->isEnabled());
+}
+
+///
+/// \brief Exercises initial choice, repeat, editor changes and replacement of a running project.
+///
+void TestMainWindow::runScriptButton()
+{
+    auto config = TestProject::create();
+    config.endpoints.first().port = TestPort::freePort();
+    ScriptDefinition first;
+    first.name = "Fill & drain";
+    first.description = "Reverse the flow";
+    first.enabled = true;
+    first.source = "log.info('reversed')";
+    ScriptDefinition second;
+    second.name = "Reset";
+    second.enabled = true;
+    second.source = "state.set('count', 0)";
+    ScriptDefinition automatic;
+    automatic.name = "Startup";
+    automatic.enabled = true;
+    automatic.trigger = ScriptDefinition::OnStart;
+    ScriptDefinition disabled;
+    disabled.name = "Disabled";
+    config.scripts = { first, second, automatic, disabled };
+    ServerController controller;
+    controller.setProject(config);
+    MainWindow window;
+    window.setController(&controller);
+    window.show();
+    window.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    auto *button = child<QToolButton>(window, "runScriptButton");
+    QCOMPARE(button->popupMode(), QToolButton::MenuButtonPopup);
+    QVERIFY(!button->isEnabled());
+    QVERIFY(controller.start());
+    QVERIFY(button->isEnabled());
+    auto *menu = button->menu();
+    QCOMPARE(menu->actions().size(), 4);
+    QCOMPARE(menu->actions().first()->toolTip(), first.description);
+    QVERIFY(menu->toolTipsVisible());
+    button->click();
+    QTRY_VERIFY(menu->isVisible());
+    QTest::mouseClick(menu, Qt::LeftButton, {}, menu->actionGeometry(menu->actions().first()).center());
+    QTRY_VERIFY(!menu->isVisible());
+    QCOMPARE(controller.log().last().displayMessage(), QStringLiteral("[Fill & drain] reversed"));
+    QVERIFY(button->toolTip().contains(first.name));
+    const auto count = controller.log().size();
+    button->click();
+    QCOMPARE(controller.log().size(), count + 1);
+    QTest::keyClick(&window, Qt::Key_F6);
+    QTRY_COMPARE(controller.log().size(), count + 2);
+    first.name = "Renamed";
+    controller.setScripts({ second, first });
+    QVERIFY(button->toolTip().contains(first.name));
+    controller.setScripts({ second });
+    button->click();
+    QCOMPARE(controller.log().last().displayMessage(), QStringLiteral("[Reset] Completed."));
+    second.source = "throw 'invalid input'";
+    controller.setScripts({ second });
+    button->click();
+    QCOMPARE(controller.log().last().level, LogEntry::Level::Error);
+    QVERIFY(controller.log().last().message.contains("invalid input"));
+    QVERIFY(!QApplication::activeModalWidget());
+    controller.setScripts({ disabled, automatic });
+    QVERIFY(!button->isEnabled());
+    controller.setProject(config);
+    QVERIFY(button->isEnabled());
+    QVERIFY(!menu->defaultAction());
+    menu->actions().last()->trigger();
+    QTRY_VERIFY(window.findChild<ScriptsDialog *>());
+    window.findChild<ScriptsDialog *>()->reject();
+    controller.stop();
+    QVERIFY(!button->isEnabled());
 }
 
 void TestMainWindow::toolbarButtonsTriggerMenuActions()

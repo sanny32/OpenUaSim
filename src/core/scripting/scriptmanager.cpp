@@ -215,6 +215,8 @@ QString ScriptManager::publish(Binding &binding, const ScriptRuntime::Result &re
         _space->setValue(it.key(), it.value());
     if (!changes.isEmpty())
         emit valuesChanged(changes);
+    if (binding.script.trigger == ScriptDefinition::Manual && result.messages.isEmpty())
+        log(binding, LogEntry::Level::Info, tr("Completed."));
     for (const auto &item : result.messages) {
         const auto fields = item.toList();
         const auto severity = fields.value(0).toString();

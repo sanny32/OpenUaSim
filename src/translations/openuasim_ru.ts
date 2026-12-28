@@ -1125,6 +1125,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Run Script</source>
+        <translation>Запуск скрипта</translation>
+    </message>
+    <message>
+        <source>Manage Scripts...</source>
+        <translation>Управление скриптами...</translation>
+    </message>
+    <message>
+        <source>Run %1 (F6)</source>
+        <translation>Запустить %1 (F6)</translation>
+    </message>
+    <message>
+        <source>Choose a script to run (F6)</source>
+        <translation>Выбрать скрипт для запуска (F6)</translation>
+    </message>
+    <message>
         <source>Start Server</source>
         <translation>Запустить сервер</translation>
     </message>
@@ -3700,6 +3716,10 @@
 </context>
 <context>
     <name>ScriptManager</name>
+    <message>
+        <source>Completed.</source>
+        <translation>Выполнено.</translation>
+    </message>
     <message>
         <source>No enabled manual script with this ID.</source>
         <translation>Нет включённого ручного скрипта с таким идентификатором.</translation>

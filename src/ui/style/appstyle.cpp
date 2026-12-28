@@ -25,6 +25,7 @@
 #include <QStyleOptionSpinBox>
 #include <QStyleOptionMenuItem>
 #include <QStyleOptionToolButton>
+#include <QToolButton>
 #include <QStyleOptionTab>
 #include <QStyleOptionViewItem>
 #include <QTreeView>
@@ -45,6 +46,7 @@ constexpr int kToolbarExtraWidth = 38;
 constexpr int kToolbarHeight = 34;
 constexpr int kFlatToolbarPadding = 10;
 constexpr int kToolbarIconGap = 10;
+constexpr int kToolbarMenuWidth = 26;
 // QPushButton::sizeHint() reserves this much between the icon and the text.
 constexpr int kPushButtonIconSpacing = 4;
 constexpr int kInputHeight = 30;
@@ -230,14 +232,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
     }
     if (element == CE_PushButton) {
         if (const QStyleOptionButton *button = labelledToolbarButton(option, widget)) {
-            proxy()->drawControl(CE_PushButtonBevel, button, painter, widget);
-            drawToolbarButtonLabel(button, painter);
-            if (button->state.testFlag(State_HasFocus)) {
-                QStyleOptionFocusRect focus;
-                focus.QStyleOption::operator=(*button);
-                focus.rect = subElementRect(SE_PushButtonFocusRect, button, widget);
-                proxy()->drawPrimitive(PE_FrameFocusRect, &focus, painter, widget);
-            }
+            drawToolbarButton(*button, button->rect, painter, widget);
             return;
         }
     }
@@ -294,28 +289,45 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     }
 
     const bool enabled = button->state.testFlag(State_Enabled);
-    const bool pressed = button->state.testFlag(State_Sunken);
-    const bool highlighted = enabled && (pressed || button->state.testFlag(State_MouseOver)
-                                        || button->state.testFlag(State_HasFocus));
     const QPalette::ColorGroup group = enabled ? QPalette::Active : QPalette::Disabled;
     const QColor foreground = button->palette.color(group, QPalette::ButtonText);
     painter->save();
-    painter->setRenderHint(QPainter::Antialiasing);
-    painter->setPen(highlighted ? withAlpha(button->palette.color(QPalette::Highlight), 150)
-                               : withAlpha(foreground, 35));
-    painter->setBrush(highlighted ? withAlpha(button->palette.color(QPalette::Highlight), pressed ? 45 : 25)
-                                 : withAlpha(foreground, 8));
-    painter->drawRoundedRect(QRectF(button->rect).adjusted(0.5, 0.5, -0.5, -0.5),
-                             cornerRadius(), cornerRadius());
 
-    const QRect iconRect = visualRect(button->direction, button->rect,
-                                     QRect(button->rect.left() + 9,
-                                           button->rect.center().y() - button->iconSize.height() / 2 + 1,
-                                           button->iconSize.width(), button->iconSize.height()));
-    button->icon.paint(painter, iconRect, Qt::AlignCenter,
-                       enabled ? QIcon::Normal : QIcon::Disabled);
-    const QRect arrowRect = visualRect(button->direction, button->rect,
-                                      QRect(button->rect.right() - 15, button->rect.center().y() - 1, 6, 3));
+    QRect arrowRect = visualRect(button->direction, button->rect,
+                                 QRect(button->rect.right() - 15, button->rect.center().y() - 1, 6, 3));
+    if (button->toolButtonStyle == Qt::ToolButtonTextBesideIcon) {
+        QStyleOptionButton push;
+        push.QStyleOption::operator=(*button);
+        push.icon = button->icon;
+        push.iconSize = button->iconSize;
+        push.text = button->text;
+        const QRect main = subControlRect(control, button, SC_ToolButton, widget);
+        drawToolbarButton(push, main, painter, widget);
+        const QRect menu = subControlRect(control, button, SC_ToolButtonMenu, widget);
+        const int edge = button->direction == Qt::RightToLeft ? menu.right() : menu.left();
+        painter->setPen(withAlpha(foreground, enabled ? 55 : 30));
+        painter->drawLine(edge, menu.top() + 8, edge, menu.bottom() - 8);
+        arrowRect.moveCenter(menu.center());
+
+    } else {
+        const bool pressed = button->state.testFlag(State_Sunken);
+        const bool highlighted = enabled && (pressed || button->state.testFlag(State_MouseOver)
+                                             || button->state.testFlag(State_HasFocus));
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(highlighted ? withAlpha(button->palette.color(QPalette::Highlight), 150)
+                                    : withAlpha(foreground, 35));
+        painter->setBrush(highlighted ? withAlpha(button->palette.color(QPalette::Highlight), pressed ? 45 : 25)
+                                      : withAlpha(foreground, 8));
+        painter->drawRoundedRect(QRectF(button->rect).adjusted(0.5, 0.5, -0.5, -0.5),
+                                 cornerRadius(), cornerRadius());
+        const QRect iconRect = visualRect(button->direction, button->rect,
+                                         QRect(button->rect.left() + 9,
+                                               button->rect.center().y() - button->iconSize.height() / 2 + 1,
+                                               button->iconSize.width(), button->iconSize.height()));
+        button->icon.paint(painter, iconRect, Qt::AlignCenter,
+                           enabled ? QIcon::Normal : QIcon::Disabled);
+    }
+    painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(QPen(foreground, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter->setBrush(Qt::NoBrush);
     painter->drawPolyline(QPolygonF{QPointF(arrowRect.left(), arrowRect.top()),
@@ -342,9 +354,16 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option,
         size.setHeight(qMax(size.height(), kTabHeight));
         break;
     case CT_ToolButton:
-        if (isToolbarWidget(widget))
-            size = QSize(qMax(size.width(), contentsSize.width() + 32),
-                         qMax(size.height(), kToolbarHeight));
+        if (isToolbarWidget(widget)) {
+            const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
+            if (button && button->toolButtonStyle == Qt::ToolButtonIconOnly)
+                size.setWidth(qMax(size.width(), contentsSize.width() + 32));
+            else if (button && button->toolButtonStyle == Qt::ToolButtonTextBesideIcon)
+                size.setWidth(2 * kFlatToolbarPadding + button->iconSize.width() + kToolbarIconGap
+                              + button->fontMetrics.size(Qt::TextShowMnemonic, button->text).width()
+                              + kToolbarMenuWidth);
+            size.setHeight(qMax(size.height(), kToolbarHeight));
+        }
         break;
     case CT_PushButton:
         if (!isToolbarWidget(widget)) {
@@ -396,6 +415,11 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option,
 ///
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
 {
+    if (metric == PM_MenuButtonIndicator && isToolbarWidget(widget)) {
+        const auto *button = qobject_cast<const QToolButton *>(widget);
+        if (button && button->popupMode() == QToolButton::MenuButtonPopup)
+            return kToolbarMenuWidth;
+    }
     // Applies on all sides, so it also sets the header height and the minimum row height.
     if (metric == PM_HeaderMargin)
         return kHeaderMargin;
@@ -758,6 +782,24 @@ void AppStyle::drawTabShape(const QStyleOption *option, QPainter *painter) const
     painter->setBrush(fill);
     painter->drawPath(path);
     painter->restore();
+}
+
+///
+/// \brief Shares the push button frame while reserving the menu area on split buttons.
+///
+void AppStyle::drawToolbarButton(const QStyleOptionButton &button, const QRect &labelRect,
+                                 QPainter *painter, const QWidget *widget) const
+{
+    proxy()->drawControl(CE_PushButtonBevel, &button, painter, widget);
+    QStyleOptionButton label(button);
+    label.rect = labelRect;
+    drawToolbarButtonLabel(&label, painter);
+    if (button.state.testFlag(State_HasFocus)) {
+        QStyleOptionFocusRect focus;
+        focus.QStyleOption::operator=(button);
+        focus.rect = subElementRect(SE_PushButtonFocusRect, &button, widget);
+        proxy()->drawPrimitive(PE_FrameFocusRect, &focus, painter, widget);
+    }
 }
 
 ///
